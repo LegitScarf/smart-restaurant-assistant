@@ -1,6 +1,7 @@
 import json
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -9,6 +10,11 @@ import urllib.error
 import urllib.request
 
 import uvicorn
+
+# Allow importing backend modules regardless of working directory
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Backend"))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
 
 import main
 from menu_manager import MenuManager

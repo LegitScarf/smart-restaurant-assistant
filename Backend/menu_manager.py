@@ -6,10 +6,15 @@ import numpy as np
 import pandas as pd
 
 
+DEFAULT_CSV_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "Database", "menu.csv")
+)
+
+
 class MenuManager:
     """Manages restaurant menu items using a Pandas DataFrame backed by a local CSV file."""
 
-    def __init__(self, csv_path: str = "menu.csv"):
+    def __init__(self, csv_path: str = DEFAULT_CSV_PATH):
         self.csv_path = csv_path
         self.columns = ["id", "name", "category", "price", "available"]
         self._lock = threading.Lock()
@@ -45,6 +50,9 @@ class MenuManager:
 
     def _save_data(self) -> None:
         """Persist the current DataFrame to the local CSV file."""
+        parent_dir = os.path.dirname(self.csv_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
         self.df.to_csv(self.csv_path, index=False)
 
     @staticmethod

@@ -2,8 +2,12 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 
-from menu_manager import MenuManager
-from models import MenuItem, MenuItemCreate, MenuStats
+try:
+    from Backend.menu_manager import MenuManager
+    from Backend.models import MenuItem, MenuItemCreate, MenuStats
+except ImportError:
+    from menu_manager import MenuManager
+    from models import MenuItem, MenuItemCreate, MenuStats
 
 app = FastAPI(
     title="Restaurant Menu API",
