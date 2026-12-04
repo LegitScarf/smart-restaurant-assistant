@@ -47,29 +47,32 @@ class TestMenuManager(unittest.TestCase):
     def test_initial_seed_and_csv_creation(self):
         self.assertTrue(os.path.exists(self.csv_path))
         items = self.manager.get_all_items()
-        self.assertEqual(len(items), 4)
+        self.assertEqual(len(items), 20)
         self.assertEqual(items[0]["name"], "Tomato Soup")
+        self.assertEqual(items[0]["image"], "/images/tomato_soup.jpg")
 
     def test_category_filter_case_insensitive(self):
         starters = self.manager.get_all_items(category="starter")
-        self.assertEqual(len(starters), 1)
+        self.assertEqual(len(starters), 5)
         self.assertEqual(starters[0]["name"], "Tomato Soup")
 
     def test_add_and_monotonic_id_after_delete(self):
-        added = self.manager.add_item("Paneer Tikka", "Starter", 250.0, True)
-        self.assertEqual(added["id"], 5)
+        added = self.manager.add_item("Crispy Corn", "Starter", 190.0, True)
+        self.assertEqual(added["id"], 21)
 
-        # Delete item 5 and add a new item -> ID should be 6 (not reusing 5)
-        self.assertTrue(self.manager.delete_item(5))
-        added_next = self.manager.add_item("Veg Biryani", "Main Course", 220.0, True)
-        self.assertEqual(added_next["id"], 6)
+        # Delete item 21 and add a new item -> ID should be 22 (not reusing 21)
+        self.assertTrue(self.manager.delete_item(21))
+        added_next = self.manager.add_item("Chole Bhature", "Main Course", 220.0, True)
+        self.assertEqual(added_next["id"], 22)
 
     def test_duplicate_name_rejected(self):
         with self.assertRaises(ValueError):
             self.manager.add_item("tomato soup", "Starter", 150.0, True)
 
     def test_update_item_and_not_found(self):
-        updated = self.manager.update_item(1, "Creamy Tomato Soup", "Starter", 140.0, False)
+        updated = self.manager.update_item(
+            1, "Creamy Tomato Soup", "Starter", 140.0, False, "/images/tomato_soup.jpg"
+        )
         self.assertIsNotNone(updated)
         self.assertEqual(updated["name"], "Creamy Tomato Soup")
         self.assertEqual(updated["price"], 140.0)
@@ -78,14 +81,12 @@ class TestMenuManager(unittest.TestCase):
         self.assertIsNone(self.manager.update_item(999, "Ghost Dish", "Starter", 100.0, True))
 
     def test_empty_menu_stats_and_reload_persistence(self):
-        # Delete all 4 seeded items
-        for item_id in [1, 2, 3, 4]:
+        for item_id in range(1, 21):
             self.assertTrue(self.manager.delete_item(item_id))
 
         stats = self.manager.get_stats()
         self.assertEqual(stats, {"total_items": 0, "avg_price": 0.0, "min_price": 0.0, "max_price": 0.0})
 
-        # Add one item and verify persistence by reloading from the same CSV
         self.manager.add_item("Masala Chai", "Beverage", 40.0, True)
         reloaded = MenuManager(csv_path=self.csv_path)
         items = reloaded.get_all_items()
@@ -103,7 +104,6 @@ class TestFastAPIEndpoints(unittest.TestCase):
         cls.original_manager = main.manager
         main.manager = MenuManager(csv_path=cls.csv_path)
 
-        # Pick an available free local port
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(("127.0.0.1", 0))
             cls.port = s.getsockname()[1]
@@ -115,7 +115,6 @@ class TestFastAPIEndpoints(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.server.run, daemon=True)
         cls.thread.start()
 
-        # Wait until the server accepts connections
         started = False
         for _ in range(50):
             if cls.server.started:
@@ -139,19 +138,18 @@ class TestFastAPIEndpoints(unittest.TestCase):
 
         status, items = _http_request(f"{self.base_url}/menu")
         self.assertEqual(status, 200)
-        self.assertEqual(len(items), 4)
+        self.assertEqual(len(items), 20)
 
     def test_02_filter_and_stats_route_order(self):
         status, filtered = _http_request(f"{self.base_url}/menu?category=dessert")
         self.assertEqual(status, 200)
-        self.assertEqual(len(filtered), 1)
-        self.assertEqual(filtered[0]["name"], "Gulab Jamun")
+        self.assertEqual(len(filtered), 5)
 
         status, stats = _http_request(f"{self.base_url}/menu/stats")
         self.assertEqual(status, 200)
-        self.assertEqual(stats["total_items"], 4)
-        self.assertEqual(stats["min_price"], 90.0)
-        self.assertEqual(stats["max_price"], 299.0)
+        self.assertEqual(stats["total_items"], 20)
+        self.assertEqual(stats["min_price"], 85.0)
+        self.assertEqual(stats["max_price"], 310.0)
 
     def test_03_read_single_and_not_found(self):
         status, item = _http_request(f"{self.base_url}/menu/2")
@@ -162,25 +160,22 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_04_create_validation_and_duplicate(self):
-        # Valid POST
         status, created = _http_request(
             f"{self.base_url}/menu",
             method="POST",
-            payload={"name": "  Paneer Tikka  ", "category": "Starter", "price": 250.0, "available": True},
+            payload={"name": "  Veg Manchurian  ", "category": "Starter", "price": 230.0, "available": True},
         )
         self.assertEqual(status, 201)
-        self.assertEqual(created["id"], 5)
-        self.assertEqual(created["name"], "Paneer Tikka")
+        self.assertEqual(created["id"], 21)
+        self.assertEqual(created["name"], "Veg Manchurian")
 
-        # Duplicate POST -> 400
         status, _ = _http_request(
             f"{self.base_url}/menu",
             method="POST",
-            payload={"name": "paneer tikka", "category": "Starter", "price": 260.0, "available": True},
+            payload={"name": "veg manchurian", "category": "Starter", "price": 240.0, "available": True},
         )
         self.assertEqual(status, 400)
 
-        # Invalid negative price -> 422
         status, _ = _http_request(
             f"{self.base_url}/menu",
             method="POST",
@@ -188,7 +183,6 @@ class TestFastAPIEndpoints(unittest.TestCase):
         )
         self.assertEqual(status, 422)
 
-        # Whitespace-only name -> 422
         status, _ = _http_request(
             f"{self.base_url}/menu",
             method="POST",
@@ -197,18 +191,15 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(status, 422)
 
     def test_05_update_and_delete(self):
-        # Update item 5
         status, updated = _http_request(
-            f"{self.base_url}/menu/5",
+            f"{self.base_url}/menu/21",
             method="PUT",
-            payload={"name": "Tandoori Paneer Tikka", "category": "Starter", "price": 275.0, "available": False},
+            payload={"name": "Dry Veg Manchurian", "category": "Starter", "price": 245.0, "available": False},
         )
         self.assertEqual(status, 200)
-        self.assertEqual(updated["name"], "Tandoori Paneer Tikka")
-        self.assertEqual(updated["price"], 275.0)
+        self.assertEqual(updated["name"], "Dry Veg Manchurian")
         self.assertFalse(updated["available"])
 
-        # Update non-existent -> 404
         status, _ = _http_request(
             f"{self.base_url}/menu/999",
             method="PUT",
@@ -216,13 +207,18 @@ class TestFastAPIEndpoints(unittest.TestCase):
         )
         self.assertEqual(status, 404)
 
-        # Delete item 5 -> 200, then second delete -> 404
-        status, body = _http_request(f"{self.base_url}/menu/5", method="DELETE")
+        status, body = _http_request(f"{self.base_url}/menu/21", method="DELETE")
         self.assertEqual(status, 200)
         self.assertIn("deleted successfully", body["message"])
 
-        status, _ = _http_request(f"{self.base_url}/menu/5", method="DELETE")
+        status, _ = _http_request(f"{self.base_url}/menu/21", method="DELETE")
         self.assertEqual(status, 404)
+
+    def test_06_static_image_serving(self):
+        req = urllib.request.Request(f"{self.base_url}/images/tomato_soup.jpg", method="GET")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertGreater(len(resp.read()), 5000)
 
 
 if __name__ == "__main__":

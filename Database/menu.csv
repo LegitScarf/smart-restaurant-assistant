@@ -1,5 +1,21 @@
-id,name,category,price,available
-1,Tomato Soup,Starter,160.0,True
-2,Margherita Pizza,Main Course,299.0,True
-3,Gulab Jamun,Dessert,90.0,True
-4,Cold Coffee,Beverage,110.0,True
+id,name,category,price,available,image
+1,Tomato Soup,Starter,120.0,True,/images/tomato_soup.jpg
+2,Margherita Pizza,Main Course,299.0,True,/images/margherita_pizza.jpg
+3,Gulab Jamun,Dessert,90.0,True,/images/gulab_jamun.jpg
+4,Cold Coffee,Beverage,110.0,True,/images/cold_coffee.jpg
+5,Paneer Tikka,Starter,249.0,True,/images/paneer_tikka.jpg
+6,Crispy Veg Spring Rolls,Starter,180.0,True,/images/spring_rolls.jpg
+7,Garlic Bread Supreme,Starter,149.0,True,/images/garlic_bread.jpg
+8,Hara Bhara Kabab,Starter,210.0,True,/images/hara_bhara_kabab.jpg
+9,Hyderabadi Veg Biryani,Main Course,279.0,True,/images/veg_biryani.jpg
+10,Paneer Butter Masala,Main Course,310.0,True,/images/paneer_butter_masala.jpg
+11,Hakka Veg Noodles,Main Course,220.0,True,/images/hakka_noodles.jpg
+12,Masala Dosa,Main Course,160.0,True,/images/masala_dosa.jpg
+13,Classic Veg Burger,Main Course,199.0,True,/images/veg_burger.jpg
+14,Creamy Alfredo Pasta,Main Course,289.0,True,/images/alfredo_pasta.jpg
+15,Chocolate Lava Cake,Dessert,145.0,True,/images/chocolate_lava_cake.jpg
+16,Rasmalai,Dessert,130.0,True,/images/rasmalai.jpg
+17,Classic Tiramisu,Dessert,210.0,True,/images/tiramisu.jpg
+18,Belgian Waffle,Dessert,175.0,True,/images/belgian_waffle.jpg
+19,Mango Lassi,Beverage,125.0,True,/images/mango_lassi.jpg
+20,Fresh Lime Soda,Beverage,85.0,True,/images/fresh_lime_soda.jpg

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -10,6 +12,7 @@ class MenuItemCreate(BaseModel):
     category: str = Field(..., min_length=1, examples=["Starter"])
     price: float = Field(..., gt=0, examples=[250.0])
     available: bool = True
+    image: Optional[str] = ""
 
 
 class MenuItem(MenuItemCreate):

@@ -1,6 +1,9 @@
+import os
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 try:
     from Backend.menu_manager import MenuManager
@@ -12,8 +15,27 @@ except ImportError:
 app = FastAPI(
     title="Restaurant Menu API",
     description="A simple FastAPI + Pandas + OOP backend for performing CRUD operations on a restaurant menu.",
-    version="1.0.0",
+    version="1.1.0",
 )
+
+# Enable CORS so the React SPA (localhost:5173) can call this FastAPI backend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Serve locally downloaded dish photos from root/menu_images at /images/<filename>
+MENU_IMAGES_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "menu_images")
+)
+os.makedirs(MENU_IMAGES_DIR, exist_ok=True)
+app.mount("/images", StaticFiles(directory=MENU_IMAGES_DIR), name="images")
 
 manager = MenuManager()
 
@@ -57,6 +79,7 @@ def create_item(item: MenuItemCreate):
             category=item.category,
             price=item.price,
             available=item.available,
+            image=item.image or "",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -77,6 +100,7 @@ def update_item(item_id: int, item: MenuItemCreate):
             category=item.category,
             price=item.price,
             available=item.available,
+            image=item.image or "",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

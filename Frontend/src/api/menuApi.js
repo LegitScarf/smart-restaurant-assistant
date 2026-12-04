@@ -1,0 +1,75 @@
+export const API_BASE_URL = "http://127.0.0.1:8000";
+
+export function resolveImageUrl(imagePath) {
+  if (!imagePath) return "";
+  if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
+    return imagePath;
+  }
+  return `${API_BASE_URL}${imagePath.startsWith("/") ? imagePath : `/${imagePath}`}`;
+}
+
+async function request(endpoint, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+
+  try {
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      },
+      signal: controller.signal,
+      ...options,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      let msg = data.detail || `Request failed (${res.status})`;
+      if (Array.isArray(msg) && msg.length > 0) {
+        const first = msg[0];
+        const loc = (first.loc || []).join(" -> ");
+        msg = `${loc}: ${first.msg || "Invalid input"}`;
+      }
+      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    }
+    return data;
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw new Error("Request timed out. Please check if FastAPI is running.");
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        `Cannot reach FastAPI backend at ${API_BASE_URL}. Start it with: python -m uvicorn Backend.main:app --reload`
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const menuApi = {
+  checkHealth: () => request("/"),
+  getMenu: (category) => {
+    const query =
+      category && category !== "All"
+        ? `?category=${encodeURIComponent(category)}`
+        : "";
+    return request(`/menu${query}`);
+  },
+  getStats: () => request("/menu/stats"),
+  createItem: (payload) =>
+    request("/menu", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateItem: (id, payload) =>
+    request(`/menu/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteItem: (id) =>
+    request(`/menu/${id}`, {
+      method: "DELETE",
+    }),
+};
