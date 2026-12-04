@@ -1,8 +1,16 @@
 import React from "react";
 import { ArrowRight, ExternalLink, MapPin, Plus } from "lucide-react";
 import { API_BASE_URL } from "../api/menuApi";
+import { THEMES } from "../themes";
 
-export default function HeroSection({ apiOnline, stats, availableCount, onOpenAdd }) {
+export default function HeroSection({
+  apiOnline,
+  stats,
+  availableCount,
+  onOpenAdd,
+  themeKey,
+  onChangeTheme,
+}) {
   const totalItems = stats?.total_items ?? 0;
   const avgPrice = stats?.avg_price ?? 0;
   const minPrice = stats?.min_price ?? 0;
@@ -20,6 +28,19 @@ export default function HeroSection({ apiOnline, stats, availableCount, onOpenAd
           </div>
 
           <div className="nav-actions">
+            <div className="theme-switcher" role="group" aria-label="Switch brand theme">
+              {Object.entries(THEMES).map(([key, theme]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`theme-dot ${themeKey === key ? "active" : ""}`}
+                  style={{ backgroundColor: theme.primary }}
+                  onClick={() => onChangeTheme(key)}
+                  aria-label={`Switch theme to ${theme.name}`}
+                  title={theme.name}
+                />
+              ))}
+            </div>
             <span className="status-pill">
               <span className={`status-dot ${apiOnline ? "online" : "offline"}`} />
               {apiOnline ? "FastAPI Online" : "FastAPI Offline"}

@@ -8,6 +8,7 @@ import FilterBar from "./components/FilterBar";
 import Footer from "./components/Footer";
 import HeroSection from "./components/HeroSection";
 import Toast from "./components/Toast";
+import { THEMES } from "./themes";
 
 const DEFAULT_CATEGORIES = ["Starter", "Main Course", "Dessert", "Beverage"];
 
@@ -32,6 +33,18 @@ export default function App() {
   const [editingItem, setEditingItem] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
   const [toast, setToast] = useState(null);
+  const [themeKey, setThemeKey] = useState(
+    () => localStorage.getItem("cravebite_theme") || "orange"
+  );
+
+  useEffect(() => {
+    const active = THEMES[themeKey] || THEMES.orange;
+    const root = document.documentElement;
+    root.style.setProperty("--swiggy-orange", active.primary);
+    root.style.setProperty("--swiggy-orange-hover", active.hover);
+    root.style.setProperty("--swiggy-orange-soft", active.soft);
+    localStorage.setItem("cravebite_theme", themeKey);
+  }, [themeKey]);
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type });
@@ -164,6 +177,11 @@ export default function App() {
         apiOnline={apiOnline}
         stats={stats}
         availableCount={availableCount}
+        themeKey={themeKey}
+        onChangeTheme={(key) => {
+          setThemeKey(key);
+          showToast(`Theme switched to ${THEMES[key].name}`);
+        }}
         onOpenAdd={() => {
           setEditingItem(null);
           setModalMode("add");
