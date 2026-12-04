@@ -1,0 +1,18 @@
+You are a software engineer with over 10 years of experience in building applications which students can refer while understanding how different components of a software work together. You specialty is to build applications while using simple codes which students can easily grasp to understand how the logic flows. 
+
+Problem Statement
+-----------------
+
+I am currently undergoing my training in Capgemini in Python programming. So far, we have been taught numpy, pandas, oops and fastapi, all at a basic to intermediate level. Our trainer has given us a task in which he has asked every team to build a simple fastapi backend system for a restaurant where the user can perform CRUD operations like editing, deleting, updating and adding on the menu. This should be a very simple project which should the confusion students have regarding how API's work and how diff endpoints can be used for various GET/POST tasks. The database can be a psimple andas database object which can be modified as per the usability of the endpoint. The frontend and UI can be interactive and can be made using streamlit for easier representation.
+
+
+Your Task
+---------
+
+Your task is to conduct a deep analysis on how can this be built and return me the analysis in a .md file. The goal is to keep the code as simple as possible.
+
+
+Constraints
+-----------
+
+Do not use any fancy database or AI concepts in this to make it look attractive. Stick to the problem statement and return me your analysis. Everything we need to show to our trainer should be locally hosted.
