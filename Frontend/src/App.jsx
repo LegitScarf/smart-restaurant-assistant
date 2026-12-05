@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import { menuApi } from "./api/menuApi";
+import { API_BASE_URL, IS_LOCAL_API, menuApi } from "./api/menuApi";
 import DeleteModal from "./components/DeleteModal";
 import DishCard from "./components/DishCard";
 import DishModal from "./components/DishModal";
@@ -15,6 +15,7 @@ const DEFAULT_CATEGORIES = ["Starter", "Main Course", "Dessert", "Beverage"];
 export default function App() {
   const [apiOnline, setApiOnline] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [slowWake, setSlowWake] = useState(false);
   const [allItems, setAllItems] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
   const [stats, setStats] = useState({
@@ -55,6 +56,8 @@ export default function App() {
 
   const refreshData = useCallback(async (categoryToLoad = selectedCategory) => {
     setLoading(true);
+    setSlowWake(false);
+    const wakeTimer = setTimeout(() => setSlowWake(true), 3000);
     try {
       const [fullList, filteredList, statsData] = await Promise.all([
         menuApi.getMenu("All"),
@@ -68,6 +71,8 @@ export default function App() {
     } catch {
       setApiOnline(false);
     } finally {
+      clearTimeout(wakeTimer);
+      setSlowWake(false);
       setLoading(false);
     }
   }, [selectedCategory]);
@@ -194,10 +199,19 @@ export default function App() {
             <h2 style={{ color: "#b91c1c", fontSize: "1.35rem", fontWeight: 800 }}>
               FastAPI Backend is Offline
             </h2>
-            <p style={{ color: "#4d4d4d", marginTop: "0.45rem" }}>
-              Start your local FastAPI server in a terminal, then click Retry:
-            </p>
-            <div className="code-chip">python -m uvicorn Backend.main:app --reload</div>
+            {IS_LOCAL_API ? (
+              <>
+                <p style={{ color: "#4d4d4d", marginTop: "0.45rem" }}>
+                  Start your local FastAPI server in a terminal, then click Retry:
+                </p>
+                <div className="code-chip">python -m uvicorn Backend.main:app --reload</div>
+              </>
+            ) : (
+              <p style={{ color: "#4d4d4d", margin: "0.6rem 0 1.25rem" }}>
+                Could not reach <strong>{API_BASE_URL}</strong>. If hosted on Render Free Tier,
+                the server may still be waking up—please click Retry.
+              </p>
+            )}
             <div>
               <button className="btn-primary" onClick={() => refreshData(selectedCategory)}>
                 <RefreshCw size={16} /> Retry Connection
@@ -230,11 +244,26 @@ export default function App() {
             </div>
 
             {loading ? (
-              <div className="dish-grid">
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <div key={n} className="skeleton-card" />
-                ))}
-              </div>
+              <>
+                {slowWake && !IS_LOCAL_API && (
+                  <p
+                    style={{
+                      textAlign: "center",
+                      color: "#686b78",
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                      marginBottom: "1rem",
+                    }}
+                  >
+                    Waking up cloud backend on Render (first load can take 30–45 seconds)...
+                  </p>
+                )}
+                <div className="dish-grid">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="skeleton-card" />
+                  ))}
+                </div>
+              </>
             ) : displayedItems.length === 0 ? (
               <div className="state-card">
                 <h3 style={{ fontSize: "1.2rem", fontWeight: 800 }}>No dishes match your filter</h3>

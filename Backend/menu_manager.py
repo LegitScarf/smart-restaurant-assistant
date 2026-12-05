@@ -5,8 +5,9 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-DEFAULT_CSV_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "Database", "menu.csv")
+DEFAULT_CSV_PATH = os.getenv(
+    "CSV_PATH",
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Database", "menu.csv")),
 )
 
 SEED_MENU_ITEMS = [

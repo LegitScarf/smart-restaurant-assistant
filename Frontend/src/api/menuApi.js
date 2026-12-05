@@ -1,4 +1,11 @@
-export const API_BASE_URL = "http://127.0.0.1:8000";
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
+export const IS_LOCAL_API =
+  API_BASE_URL.includes("127.0.0.1") || API_BASE_URL.includes("localhost");
+
+const REQUEST_TIMEOUT_MS = 45000;
 
 export function resolveImageUrl(imagePath) {
   if (!imagePath) return "";
@@ -10,7 +17,7 @@ export function resolveImageUrl(imagePath) {
 
 async function request(endpoint, options = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -39,7 +46,9 @@ async function request(endpoint, options = {}) {
     }
     if (err instanceof TypeError) {
       throw new Error(
-        `Cannot reach FastAPI backend at ${API_BASE_URL}. Start it with: python -m uvicorn Backend.main:app --reload`
+        IS_LOCAL_API
+          ? `Cannot reach FastAPI backend at ${API_BASE_URL}. Start it with: python -m uvicorn Backend.main:app --reload`
+          : `Cannot reach backend API at ${API_BASE_URL}. The server may be waking up—please retry in a moment.`
       );
     }
     throw err;
