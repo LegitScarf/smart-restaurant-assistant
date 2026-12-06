@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CraveBite • System Design &amp; Architecture</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --orange: #ff5200;
+        --orange-dark: #e04800;
+        --orange-soft: #fff2eb;
+        --ink: #02060c;
+        --ink-soft: #4d4d4d;
+        --muted: #686b78;
+        --border: #e6e7ec;
+        --surface: #ffffff;
+        --bg-subtle: #f7f8fa;
+        --footer-bg: #eef0f5;
+        --green: #1ba672;
+        --green-soft: #e6f9f1;
+        --blue: #2563eb;
+        --blue-soft: #eff6ff;
+        --violet: #6d28d9;
+        --violet-soft: #f3e8ff;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+        background: var(--bg-subtle);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* ================= HERO HEADER ================= */
+      .hero {
+        background: var(--orange);
+        color: #ffffff;
+        padding: 1.4rem 2rem 2.6rem;
+      }
+
+      .hero-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.9rem;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+      }
+
+      .brand-mark {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+      }
+
+      .brand-title {
+        font-size: 1.45rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+
+      .top-links {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        flex-wrap: wrap;
+      }
+
+      .top-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.52rem 1rem;
+        border-radius: 11px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+      }
+
+      .top-btn:hover {
+        transform: translateY(-1px);
+      }
+
+      .top-btn.outline {
+        color: #ffffff;
+        border: 1.5px solid rgba(255, 255, 255, 0.78);
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .top-btn.outline:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .top-btn.dark {
+        color: #ffffff;
+        background: var(--ink);
+      }
+
+      .hero-heading {
+        text-align: center;
+        font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.18;
+        margin-bottom: 0.6rem;
+      }
+
+      .hero-sub {
+        text-align: center;
+        max-width: 720px;
+        margin: 0 auto;
+        font-size: 0.98rem;
+        line-height: 1.55;
+        color: rgba(255, 255, 255, 0.92);
+      }
+
+      /* ================= MAIN CONTENT ================= */
+      .main {
+        max-width: 1180px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 2.2rem 2rem 3rem;
+        flex: 1;
+      }
+
+      .hint-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 1.4rem;
+      }
+
+      .section-title {
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .hint-pill {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--muted);
+        background: #ffffff;
+        border: 1px solid var(--border);
+        padding: 0.42rem 0.85rem;
+        border-radius: 999px;
+      }
+
+      /* ================= 3-TIER ARCHITECTURE DIAGRAM ================= */
+      .arch-grid {
+        display: grid;
+        grid-template-columns: 1fr 90px 1fr 90px 1fr;
+        align-items: stretch;
+        gap: 0.5rem;
+        margin-bottom: 2.5rem;
+      }
+
+      .tier-card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 20px;
+        padding: 1.45rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        box-shadow: 0 4px 18px rgba(2, 6, 12, 0.04);
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        position: relative;
+      }
+
+      .tier-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 32px rgba(2, 6, 12, 0.09);
+        border-color: var(--orange);
+      }
+
+      .tier-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .tier-badge {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.26rem 0.62rem;
+        border-radius: 999px;
+        margin-bottom: 0.5rem;
+      }
+
+      .tier-badge.fe {
+        background: var(--blue-soft);
+        color: var(--blue);
+      }
+
+      .tier-badge.be {
+        background: var(--orange-soft);
+        color: var(--orange);
+      }
+
+      .tier-badge.db {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+
+      .tier-name {
+        font-size: 1.25rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .tier-stack {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--muted);
+        margin-top: 0.15rem;
+      }
+
+      .tier-ext {
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--ink);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        padding: 0.32rem 0.6rem;
+        border-radius: 9px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .tier-card:hover .tier-ext {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #ffffff;
+      }
+
+      .tier-desc {
+        font-size: 0.87rem;
+        line-height: 1.55;
+        color: var(--ink-soft);
+      }
+
+      .files-label {
+        font-size: 0.73rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 0.5rem;
+      }
+
+      .file-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.52rem;
+        margin-top: auto;
+      }
+
+      .file-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.62rem 0.85rem;
+        border-radius: 12px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-subtle);
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 0.86rem;
+        font-weight: 700;
+        transition: all 0.16s ease;
+      }
+
+      .file-pill:hover,
+      .file-pill:focus-visible {
+        border-color: var(--orange);
+        background: var(--orange-soft);
+        color: var(--orange-dark);
+        transform: translateX(3px);
+        outline: none;
+      }
+
+      .file-left {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: Consolas, "Courier New", monospace;
+      }
+
+      .file-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .file-dot.py { background: var(--orange); }
+      .file-dot.js { background: var(--blue); }
+      .file-dot.csv { background: var(--green); }
+
+      .file-arrow {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .file-pill:hover .file-arrow {
+        color: var(--orange-dark);
+      }
+
+      /* Flow Connectors */
+      .connector {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        text-align: center;
+      }
+
+      .connector-line {
+        width: 100%;
+        height: 2px;
+        background: linear-gradient(90deg, #ff5200 0%, #ffb088 50%, #ff5200 100%);
+        position: relative;
+      }
+
+      .connector-pill {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: var(--orange-dark);
+        background: var(--orange-soft);
+        border: 1px solid #ffd5bf;
+        padding: 0.22rem 0.5rem;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
+      .connector-sub {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      /* ================= WHY THIS DESIGN ================= */
+      .why-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.15rem;
+      }
+
+      .why-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 1.25rem 1.35rem;
+      }
+
+      .why-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--orange-soft);
+        color: var(--orange);
+        font-size: 0.82rem;
+        font-weight: 800;
+        margin-bottom: 0.65rem;
+      }
+
+      .why-title {
+        font-size: 1rem;
+        font-weight: 800;
+        margin-bottom: 0.35rem;
+      }
+
+      .why-text {
+        font-size: 0.86rem;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      /* ================= POWER BI STYLE FLOATING TOOLTIP ================= */
+      .pbi-tooltip {
+        position: fixed;
+        z-index: 2000;
+        width: 310px;
+        background: #ffffff;
+        border-radius: 14px;
+        border: 1px solid #d9dce3;
+        box-shadow: 0 18px 42px rgba(2, 6, 12, 0.22);
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 0.14s ease, transform 0.14s ease;
+        overflow: hidden;
+      }
+
+      .pbi-tooltip.visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .pbi-head {
+        background: #171a29;
+        color: #ffffff;
+        padding: 0.72rem 0.95rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .pbi-filename {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+
+      .pbi-tag {
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 0.18rem 0.5rem;
+        border-radius: 999px;
+        background: var(--orange);
+        color: #ffffff;
+        text-transform: uppercase;
+      }
+
+      .pbi-body {
+        padding: 0.85rem 0.95rem;
+      }
+
+      .pbi-role {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--ink);
+        margin-bottom: 0.3rem;
+      }
+
+      .pbi-desc {
+        font-size: 0.8rem;
+        line-height: 1.5;
+        color: var(--ink-soft);
+        margin-bottom: 0.65rem;
+      }
+
+      .pbi-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-bottom: 0.65rem;
+      }
+
+      .pbi-chip {
+        font-size: 0.71rem;
+        font-weight: 700;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        color: var(--ink);
+        padding: 0.18rem 0.48rem;
+        border-radius: 6px;
+      }
+
+      .pbi-foot {
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: var(--orange);
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+      }
+
+      /* ================= FOOTER ================= */
+      .footer {
+        background: var(--footer-bg);
+        border-top: 1px solid var(--border);
+        padding: 1.4rem 2rem;
+      }
+
+      .footer-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        font-size: 0.83rem;
+        color: var(--muted);
+      }
+
+      .footer-brand {
+        font-weight: 800;
+        color: var(--orange);
+      }
+
+      @media (max-width: 960px) {
+        .arch-grid {
+          grid-template-columns: 1fr;
+          gap: 1rem;
+        }
+        .connector {
+          padding: 0.25rem 0;
+        }
+        .connector-line {
+          width: 2px;
+          height: 26px;
+        }
+        .why-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <div class="topbar">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2C7.58 2 4 5.58 4 10c0 5.25 6.4 10.95 7.42 11.82a.9.9 0 0 0 1.16 0C13.6 20.95 20 15.25 20 10c0-4.42-3.58-8-8-8Zm0 11.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4Z"
+                  fill="#ff5200"
+                />
+              </svg>
+            </div>
+            <span class="brand-title">CraveBite</span>
+          </div>
+
+          <div class="top-links">
+            <a
+              class="top-btn outline"
+              href="https://github.com/LegitScarf/restaurant"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Repo ↗
+            </a>
+            <a
+              class="top-btn dark"
+              href="https://cravebite-nine.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open Live App ↗
+            </a>
+          </div>
+        </div>
+
+        <h1 class="hero-heading">System Design &amp; Full-Stack Architecture</h1>
+        <p class="hero-sub">
+          A clean, decoupled Restaurant Menu CRUD system built to demonstrate how a React frontend,
+          FastAPI REST backend, OOP data manager, and Pandas CSV store work together end-to-end.
+        </p>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="hint-bar">
+        <h2 class="section-title">Interactive Architecture Map</h2>
+        <span class="hint-pill">
+          Hover any file for details • Click a card for live service • Click a file for GitHub code
+        </span>
+      </div>
+
+      <section class="arch-grid" aria-label="3-Tier System Architecture">
+        <!-- 1. FRONTEND CARD -->
+        <div
+          class="tier-card"
+          role="link"
+          tabindex="0"
+          data-card-url="https://cravebite-nine.vercel.app/"
+          aria-label="Open Frontend on Vercel"
+        >
+          <div class="tier-top">
+            <div>
+              <span class="tier-badge fe">1. Presentation Layer</span>
+              <h3 class="tier-name">Frontend</h3>
+              <div class="tier-stack">React + Vite • Hosted on Vercel</div>
+            </div>
+            <span class="tier-ext">Vercel ↗</span>
+          </div>
+
+          <p class="tier-desc">
+            Interactive Swiggy-inspired SaaS interface. Never touches the database directly—communicates
+            strictly with FastAPI over HTTP JSON for all menu CRUD actions.
+          </p>
+
+          <div>
+            <div class="files-label">Key Frontend Files</div>
+            <div class="file-list">
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Frontend/src/App.jsx"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="App.jsx"
+                data-tag="React SPA"
+                data-role="Top-Level UI Orchestrator"
+                data-desc="Manages live menu state, instant search, sorting, 6-color theme switching, and Add/Edit/Delete modals without full-page reloads."
+                data-chips="useState & useEffect|Instant Search|Theme Switcher"
+              >
+                <span class="file-left"><span class="file-dot js"></span>App.jsx</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Frontend/src/api/menuApi.js"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="menuApi.js"
+                data-tag="HTTP Client"
+                data-role="Browser fetch() API Wrapper"
+                data-desc="Centralizes all GET, POST, PUT, and DELETE calls to the Render FastAPI server using VITE_API_BASE_URL with a 45s cold-start timeout."
+                data-chips="fetch() API|Env URL Config|Error Handling"
+              >
+                <span class="file-left"><span class="file-dot js"></span>menuApi.js</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Frontend/src/components/DishCard.jsx"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="DishCard.jsx"
+                data-tag="UI Component"
+                data-role="Visual Menu Card & 1-Click Toggle"
+                data-desc="Displays real dish photography, availability badges, pricing, 1-click stock toggles (PUT), and Edit/Delete action buttons."
+                data-chips="Dish Photos|1-Click Toggle|Edit & Delete"
+              >
+                <span class="file-left"><span class="file-dot js"></span>DishCard.jsx</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONNECTOR 1 -->
+        <div class="connector" aria-hidden="true">
+          <span class="connector-pill">HTTP / JSON</span>
+          <div class="connector-line"></div>
+          <span class="connector-sub">GET • POST<br />PUT • DELETE</span>
+        </div>
+
+        <!-- 2. BACKEND CARD -->
+        <div
+          class="tier-card"
+          role="link"
+          tabindex="0"
+          data-card-url="https://dashboard.render.com/web/srv-dc9svkojo6nc739gtgug"
+          aria-label="Open Backend on Render"
+        >
+          <div class="tier-top">
+            <div>
+              <span class="tier-badge be">2. API &amp; Logic Layer</span>
+              <h3 class="tier-name">Backend</h3>
+              <div class="tier-stack">FastAPI + Python • Hosted on Render</div>
+            </div>
+            <span class="tier-ext">Render ↗</span>
+          </div>
+
+          <p class="tier-desc">
+            RESTful API server powered by FastAPI and Uvicorn. Validates incoming JSON, enforces
+            business rules via OOP, serves dish images, and returns standard HTTP status codes.
+          </p>
+
+          <div>
+            <div class="files-label">3 Major Backend Python Files</div>
+            <div class="file-list">
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Backend/main.py"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="main.py"
+                data-tag="FastAPI"
+                data-role="REST Endpoints, CORS & Static Images"
+                data-desc="Exposes all 7 API routes (GET /menu, GET /menu/stats, POST, PUT, DELETE), configures CORS for Vercel, mounts /images, and returns clean 200/201/400/404 responses."
+                data-chips="7 REST Routes|CORS Middleware|StaticFiles /images"
+              >
+                <span class="file-left"><span class="file-dot py"></span>main.py</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Backend/menu_manager.py"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="menu_manager.py"
+                data-tag="OOP + Pandas"
+                data-role="MenuManager Class & Business Logic"
+                data-desc="Encapsulates the Pandas DataFrame and CSV persistence. Handles thread-safe writes (threading.Lock), monotonic IDs, duplicate checks, and NumPy price statistics."
+                data-chips="Pandas DataFrame|NumPy Stats|threading.Lock"
+              >
+                <span class="file-left"><span class="file-dot py"></span>menu_manager.py</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Backend/models.py"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="models.py"
+                data-tag="Pydantic"
+                data-role="Data Validation & Response Schemas"
+                data-desc="Defines MenuItemCreate, MenuItem (via OOP inheritance), and MenuStats. Automatically trims whitespace, enforces price > 0, and rejects invalid inputs with HTTP 422."
+                data-chips="MenuItemCreate|OOP Inheritance|Auto 422 Validation"
+              >
+                <span class="file-left"><span class="file-dot py"></span>models.py</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONNECTOR 2 -->
+        <div class="connector" aria-hidden="true">
+          <span class="connector-pill">Pandas I/O</span>
+          <div class="connector-line"></div>
+          <span class="connector-sub">read_csv()<br />to_csv()</span>
+        </div>
+
+        <!-- 3. DATABASE CARD -->
+        <div
+          class="tier-card"
+          role="link"
+          tabindex="0"
+          data-card-url="https://github.com/LegitScarf/restaurant/tree/main/Database"
+          aria-label="Open Database folder on GitHub"
+        >
+          <div class="tier-top">
+            <div>
+              <span class="tier-badge db">3. Storage Layer</span>
+              <h3 class="tier-name">Database</h3>
+              <div class="tier-stack">Pandas DataFrame + Flat CSV</div>
+            </div>
+            <span class="tier-ext">GitHub ↗</span>
+          </div>
+
+          <p class="tier-desc">
+            Zero-setup lightweight persistence designed specifically for learning. Keeps all 20
+            curated menu items and local food photography readable and transparent.
+          </p>
+
+          <div>
+            <div class="files-label">Data &amp; Media Assets</div>
+            <div class="file-list">
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/blob/main/Database/menu.csv"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="menu.csv"
+                data-tag="CSV Store"
+                data-role="20-Item Restaurant Menu Table"
+                data-desc="Stores id, name, category, price, available, and image columns for 20 dishes across Starters, Main Courses, Desserts, and Beverages."
+                data-chips="20 Seeded Dishes|6 Columns|Pandas Backed"
+              >
+                <span class="file-left"><span class="file-dot csv"></span>menu.csv</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+
+              <a
+                class="file-pill"
+                href="https://github.com/LegitScarf/restaurant/tree/main/menu_images"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-file="menu_images/"
+                data-tag="Static Media"
+                data-role="20 Local Food Photographs"
+                data-desc="Web-optimized .jpg images stored in the root directory and served cleanly by FastAPI StaticFiles at /images/<filename>.jpg."
+                data-chips="20 Dish Photos|FastAPI StaticFiles|Zero External CDN"
+              >
+                <span class="file-left"><span class="file-dot csv"></span>menu_images/</span>
+                <span class="file-arrow">GitHub ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- JUSTIFICATION STRIP -->
+      <div class="hint-bar" style="margin-bottom: 1rem">
+        <h2 class="section-title">Why We Built It This Way</h2>
+      </div>
+
+      <section class="why-grid" aria-label="Architecture Justification">
+        <div class="why-card">
+          <div class="why-num">01</div>
+          <h3 class="why-title">True Separation of Concerns</h3>
+          <p class="why-text">
+            Because the UI only speaks HTTP JSON to FastAPI, migrating the frontend from Streamlit
+            to React required <strong>zero changes</strong> to our core backend CRUD logic.
+          </p>
+        </div>
+
+        <div class="why-card">
+          <div class="why-num">02</div>
+          <h3 class="why-title">Crystal-Clear REST API Semantics</h3>
+          <p class="why-text">
+            Every user interaction maps directly to standard HTTP verbs—<strong>GET</strong> to
+            read, <strong>POST</strong> to create, <strong>PUT</strong> to update, and
+            <strong>DELETE</strong> to remove—clearing up how APIs work in practice.
+          </p>
+        </div>
+
+        <div class="why-card">
+          <div class="why-num">03</div>
+          <h3 class="why-title">Simple Now, Scalable Later</h3>
+          <p class="why-text">
+            Encapsulating Pandas + <code>menu.csv</code> inside <code>MenuManager</code> keeps the
+            project beginner-friendly while making it easy to swap in PostgreSQL later without
+            touching routes or React.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- POWER BI STYLE FLOATING TOOLTIP -->
+    <div id="pbi-tooltip" class="pbi-tooltip" role="tooltip" aria-hidden="true">
+      <div class="pbi-head">
+        <span id="tt-file" class="pbi-filename"></span>
+        <span id="tt-tag" class="pbi-tag"></span>
+      </div>
+      <div class="pbi-body">
+        <div id="tt-role" class="pbi-role"></div>
+        <p id="tt-desc" class="pbi-desc"></p>
+        <div id="tt-chips" class="pbi-chips"></div>
+        <div class="pbi-foot">Click to inspect source on GitHub ↗</div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span><span class="footer-brand">CraveBite</span> • System Design Overview</span>
+        <span>React (Vercel) • FastAPI (Render) • Pandas &amp; NumPy • GitHub</span>
+      </div>
+    </footer>
+
+    <script>
+      const tooltip = document.getElementById("pbi-tooltip");
+      const ttFile = document.getElementById("tt-file");
+      const ttTag = document.getElementById("tt-tag");
+      const ttRole = document.getElementById("tt-role");
+      const ttDesc = document.getElementById("tt-desc");
+      const ttChips = document.getElementById("tt-chips");
+
+      function positionTooltip(x, y) {
+        const pad = 16;
+        const rect = tooltip.getBoundingClientRect();
+        let left = x + 16;
+        let top = y + 16;
+
+        if (left + rect.width + pad > window.innerWidth) {
+          left = Math.max(pad, x - rect.width - 16);
+        }
+        if (top + rect.height + pad > window.innerHeight) {
+          top = Math.max(pad, y - rect.height - 16);
+        }
+
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+      }
+
+      function showTooltip(el, x, y) {
+        ttFile.textContent = el.dataset.file || "";
+        ttTag.textContent = el.dataset.tag || "";
+        ttRole.textContent = el.dataset.role || "";
+        ttDesc.textContent = el.dataset.desc || "";
+
+        ttChips.innerHTML = "";
+        (el.dataset.chips || "")
+          .split("|")
+          .filter(Boolean)
+          .forEach((label) => {
+            const span = document.createElement("span");
+            span.className = "pbi-chip";
+            span.textContent = label;
+            ttChips.appendChild(span);
+          });
+
+        tooltip.classList.add("visible");
+        tooltip.setAttribute("aria-hidden", "false");
+        positionTooltip(x, y);
+      }
+
+      function hideTooltip() {
+        tooltip.classList.remove("visible");
+        tooltip.setAttribute("aria-hidden", "true");
+      }
+
+      // Wire Power BI–style hover/focus tooltips and prevent nested card click conflict
+      document.querySelectorAll(".file-pill").forEach((pill) => {
+        pill.addEventListener("click", (e) => {
+          e.stopPropagation();
+        });
+
+        pill.addEventListener("mouseenter", (e) => {
+          showTooltip(pill, e.clientX, e.clientY);
+        });
+
+        pill.addEventListener("mousemove", (e) => {
+          positionTooltip(e.clientX, e.clientY);
+        });
+
+        pill.addEventListener("mouseleave", hideTooltip);
+
+        pill.addEventListener("focus", () => {
+          const r = pill.getBoundingClientRect();
+          showTooltip(pill, r.right, r.top);
+        });
+
+        pill.addEventListener("blur", hideTooltip);
+      });
+
+      // Wire parent component cards (Frontend -> Vercel, Backend -> Render, Database -> GitHub)
+      document.querySelectorAll(".tier-card[data-card-url]").forEach((card) => {
+        const openUrl = () => {
+          window.open(card.dataset.cardUrl, "_blank", "noopener,noreferrer");
+        };
+
+        card.addEventListener("click", openUrl);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openUrl();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
