@@ -12,9 +12,6 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-links">
-          <a href={API_BASE_URL} target="_blank" rel="noreferrer">
-            API Root (:8000)
-          </a>
           <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noreferrer">
             Swagger Docs (/docs)
           </a>

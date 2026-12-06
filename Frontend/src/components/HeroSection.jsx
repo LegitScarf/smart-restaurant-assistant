@@ -41,10 +41,6 @@ export default function HeroSection({
                 />
               ))}
             </div>
-            <span className="status-pill">
-              <span className={`status-dot ${apiOnline ? "online" : "offline"}`} />
-              {apiOnline ? "FastAPI Online" : "FastAPI Offline"}
-            </span>
             <a
               className="nav-docs-link"
               href={`${API_BASE_URL}/docs`}
@@ -65,7 +61,7 @@ export default function HeroSection({
         <h1 className="hero-headline">
           Order-ready restaurant menus.
           <br />
-          Discover best dishes. Swiggy style!
+          Discover best dishes.
         </h1>
         <p className="hero-subline">
           Manage your live 20-dish restaurant catalog with instant search, 1-click stock control,
