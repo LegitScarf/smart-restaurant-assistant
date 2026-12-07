@@ -18,6 +18,7 @@ if BACKEND_DIR not in sys.path:
 
 import main
 from menu_manager import MenuManager
+from order_manager import OrderManager
 
 
 def _http_request(url: str, method: str = "GET", payload: dict | None = None):
@@ -101,8 +102,11 @@ class TestFastAPIEndpoints(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp_dir = tempfile.TemporaryDirectory()
         cls.csv_path = os.path.join(cls.tmp_dir.name, "api_test_menu.csv")
+        cls.orders_csv_path = os.path.join(cls.tmp_dir.name, "api_test_orders.csv")
         cls.original_manager = main.manager
+        cls.original_order_manager = main.order_manager
         main.manager = MenuManager(csv_path=cls.csv_path)
+        main.order_manager = OrderManager(menu_manager=main.manager, csv_path=cls.orders_csv_path)
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(("127.0.0.1", 0))
@@ -129,6 +133,7 @@ class TestFastAPIEndpoints(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         main.manager = cls.original_manager
+        main.order_manager = cls.original_order_manager
         cls.tmp_dir.cleanup()
 
     def test_01_home_and_read_menu(self):
@@ -219,6 +224,88 @@ class TestFastAPIEndpoints(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=5) as resp:
             self.assertEqual(resp.status, 200)
             self.assertGreater(len(resp.read()), 5000)
+
+    def test_07_order_lifecycle_and_validation(self):
+        # 1. Place order (2 x Margherita Pizza @ 299 + 1 x Cold Coffee @ 110 = 708)
+        status, order = _http_request(
+            f"{self.base_url}/orders",
+            method="POST",
+            payload={
+                "customer_name": "Arpan",
+                "customer_contact": "9876543210 • Flat 402",
+                "items": [
+                    {"item_id": 2, "quantity": 2},
+                    {"item_id": 4, "quantity": 1},
+                ],
+            },
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(order["id"], 101)
+        self.assertEqual(order["total_amount"], 708.0)
+        self.assertEqual(order["status"], "Placed")
+
+        # 2. Fetch single order and list orders
+        status, fetched = _http_request(f"{self.base_url}/orders/101")
+        self.assertEqual(status, 200)
+        self.assertEqual(fetched["customer_name"], "Arpan")
+
+        status, orders = _http_request(f"{self.base_url}/orders")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(orders), 1)
+
+        # 3. Advance state: Placed -> Preparing -> Out for Delivery -> Delivered
+        for next_state in ["Preparing", "Out for Delivery", "Delivered"]:
+            status, updated = _http_request(
+                f"{self.base_url}/orders/101/status",
+                method="PATCH",
+                payload={"status": next_state},
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(updated["status"], next_state)
+
+        # 4. Cannot cancel an already Delivered order -> 400
+        status, _ = _http_request(
+            f"{self.base_url}/orders/101/status",
+            method="PATCH",
+            payload={"status": "Cancelled"},
+        )
+        self.assertEqual(status, 400)
+
+        # 5. Place second order and cancel it -> 200
+        status, order2 = _http_request(
+            f"{self.base_url}/orders",
+            method="POST",
+            payload={
+                "customer_name": "Riya",
+                "customer_contact": "Table 2",
+                "items": [{"item_id": 1, "quantity": 1}],
+            },
+        )
+        self.assertEqual(status, 201)
+        status, cancelled = _http_request(
+            f"{self.base_url}/orders/{order2['id']}/status",
+            method="PATCH",
+            payload={"status": "Cancelled"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(cancelled["status"], "Cancelled")
+
+        # 6. Mark item 1 sold out and verify ordering it fails with 400
+        _http_request(
+            f"{self.base_url}/menu/1",
+            method="PUT",
+            payload={"name": "Tomato Soup", "category": "Starter", "price": 120.0, "available": False},
+        )
+        status, _ = _http_request(
+            f"{self.base_url}/orders",
+            method="POST",
+            payload={
+                "customer_name": "Test",
+                "customer_contact": "12345",
+                "items": [{"item_id": 1, "quantity": 1}],
+            },
+        )
+        self.assertEqual(status, 400)
 
 
 if __name__ == "__main__":

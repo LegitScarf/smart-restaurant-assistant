@@ -12,10 +12,14 @@ export default function FilterBar({
   selectedCategory,
   onSelectCategory,
   onOpenAdd,
+  showAddButton = false,
 }) {
   return (
     <section className="filter-panel">
-      <div className="filter-top-row">
+      <div
+        className="filter-top-row"
+        style={showAddButton ? undefined : { gridTemplateColumns: "1fr auto auto" }}
+      >
         <div className="search-box">
           <Search size={18} className="search-icon" />
           <input
@@ -50,10 +54,12 @@ export default function FilterBar({
           <option value="name-asc">Name: A to Z</option>
         </select>
 
-        <button className="btn-primary" onClick={onOpenAdd}>
-          <Plus size={17} strokeWidth={2.8} />
-          Add New Dish
-        </button>
+        {showAddButton && (
+          <button className="btn-primary" onClick={onOpenAdd}>
+            <Plus size={17} strokeWidth={2.8} />
+            Add New Dish
+          </button>
+        )}
       </div>
 
       <div className="category-pills">

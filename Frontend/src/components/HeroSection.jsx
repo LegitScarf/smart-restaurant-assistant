@@ -1,5 +1,14 @@
 import React from "react";
-import { ArrowRight, ExternalLink, MapPin, Plus } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+} from "lucide-react";
 import { API_BASE_URL } from "../api/menuApi";
 import { THEMES } from "../themes";
 
@@ -7,6 +16,13 @@ export default function HeroSection({
   apiOnline,
   stats,
   availableCount,
+  role,
+  cartCount,
+  trackedOrderCount,
+  onOpenCart,
+  onOpenTracker,
+  onSwitchToAdmin,
+  onSwitchToCustomer,
   onOpenAdd,
   themeKey,
   onChangeTheme,
@@ -15,6 +31,8 @@ export default function HeroSection({
   const avgPrice = stats?.avg_price ?? 0;
   const minPrice = stats?.min_price ?? 0;
   const maxPrice = stats?.max_price ?? 0;
+
+  const isAdmin = role === "admin";
 
   return (
     <header className="hero">
@@ -41,31 +59,65 @@ export default function HeroSection({
                 />
               ))}
             </div>
-            <a
-              className="nav-docs-link"
-              href={`${API_BASE_URL}/docs`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Swagger Docs <ExternalLink size={14} />
-            </a>
-            {apiOnline && (
-              <button className="nav-add-btn" onClick={onOpenAdd}>
-                <Plus size={16} strokeWidth={2.8} />
-                Add Dish
-              </button>
+
+            {isAdmin ? (
+              <>
+                <a
+                  className="nav-docs-link"
+                  href={`${API_BASE_URL}/docs`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Swagger Docs <ExternalLink size={14} />
+                </a>
+                {apiOnline && (
+                  <button className="nav-pill-btn" onClick={onOpenAdd}>
+                    <Plus size={15} strokeWidth={2.8} /> Add Dish
+                  </button>
+                )}
+                <button className="nav-add-btn" onClick={onSwitchToCustomer}>
+                  <Store size={15} /> Customer View
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="nav-pill-btn" onClick={onOpenTracker}>
+                  <Clock size={15} /> Track Orders
+                  {trackedOrderCount > 0 && (
+                    <span className="cart-badge-count">{trackedOrderCount}</span>
+                  )}
+                </button>
+                <button className="nav-pill-btn" onClick={onOpenCart}>
+                  <ShoppingBag size={15} /> Cart
+                  {cartCount > 0 && <span className="cart-badge-count">{cartCount}</span>}
+                </button>
+                <button className="nav-add-btn" onClick={onSwitchToAdmin}>
+                  <ShieldCheck size={15} /> Restaurant Admin
+                </button>
+              </>
             )}
           </div>
         </nav>
 
         <h1 className="hero-headline">
-          Order-ready restaurant menus.
-          <br />
-          Discover best dishes.
+          {isAdmin ? (
+            <>
+              Restaurant Admin Portal.
+              <br />
+              Manage orders &amp; live menu.
+            </>
+          ) : (
+            <>
+              Order-ready restaurant menus.
+              <br />
+              Discover best dishes.
+            </>
+          )}
         </h1>
         <p className="hero-subline">
-          Manage your live 20-dish restaurant catalog with instant search, 1-click stock control,
-          and real-time FastAPI sync.
+          {isAdmin
+            ? "Track incoming customer orders in real time, upgrade order states, or update your 20-dish catalog."
+            : "Browse fresh dishes, add to cart, place your order in seconds, and track live kitchen progress."}
         </p>
 
         <div className="trio-grid">
@@ -89,7 +141,7 @@ export default function HeroSection({
           <div className="trio-card">
             <div>
               <div className="trio-title">Price Insights</div>
-              <div className="trio-sub">Real-Time NumPy Analytics</div>
+              <div className="trio-sub">Freshly Priced Menu</div>
               <span className="trio-pill green">Live Menu Pricing</span>
             </div>
             <div className="trio-bottom">
@@ -107,14 +159,18 @@ export default function HeroSection({
 
           <div className="trio-card">
             <div>
-              <div className="trio-title">Kitchen Studio</div>
-              <div className="trio-sub">Create • Edit • Restock</div>
-              <span className="trio-pill orange">Instant CSV Sync</span>
+              <div className="trio-title">{isAdmin ? "Live Order Queue" : "Instant Ordering"}</div>
+              <div className="trio-sub">
+                {isAdmin ? "Accept • Dispatch • Deliver" : "Cart • Checkout • Track"}
+              </div>
+              <span className="trio-pill orange">Real-Time Kitchen Sync</span>
             </div>
             <div className="trio-bottom">
               <div>
-                <div className="trio-metric">Full CRUD</div>
-                <div className="trio-metric-sub">Zero-flicker React SPA</div>
+                <div className="trio-metric">{isAdmin ? "Admin Mode" : "Order Online"}</div>
+                <div className="trio-metric-sub">
+                  {isAdmin ? "Full order & menu control" : "Live status updates every 5s"}
+                </div>
               </div>
               <div className="trio-arrow">
                 <ArrowRight size={18} strokeWidth={2.6} />

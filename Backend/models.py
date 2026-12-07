@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,3 +28,48 @@ class MenuStats(BaseModel):
     avg_price: float
     min_price: float
     max_price: float
+
+
+class OrderItemRequest(BaseModel):
+    """Single dish + quantity sent by the customer when placing an order."""
+
+    item_id: int
+    quantity: int = Field(..., ge=1, le=20)
+
+
+class OrderCreate(BaseModel):
+    """Request payload when a customer places a new order."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    customer_name: str = Field(..., min_length=1, examples=["Arpan"])
+    customer_contact: str = Field(..., min_length=1, examples=["9876543210 • Flat 402"])
+    items: list[OrderItemRequest] = Field(..., min_length=1)
+
+
+class OrderItemDetail(BaseModel):
+    """Snapshot of an ordered dish with server-verified price and subtotal."""
+
+    item_id: int
+    name: str
+    price: float
+    quantity: int
+    subtotal: float
+
+
+class Order(BaseModel):
+    """Full order record returned to customers and the restaurant admin."""
+
+    id: int
+    customer_name: str
+    customer_contact: str
+    items: list[OrderItemDetail]
+    total_amount: float
+    status: str
+    created_at: str
+
+
+class OrderStatusUpdate(BaseModel):
+    """Payload used by the restaurant admin to advance or cancel an order."""
+
+    status: Literal["Preparing", "Out for Delivery", "Delivered", "Cancelled"]

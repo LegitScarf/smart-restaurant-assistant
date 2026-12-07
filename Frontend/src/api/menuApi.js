@@ -81,4 +81,21 @@ export const menuApi = {
     request(`/menu/${id}`, {
       method: "DELETE",
     }),
+  // Order endpoints (Customer + Admin)
+  placeOrder: (payload) =>
+    request("/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getOrders: (status) => {
+    const query =
+      status && status !== "All" ? `?status=${encodeURIComponent(status)}` : "";
+    return request(`/orders${query}`);
+  },
+  getOrderById: (id) => request(`/orders/${id}`),
+  updateOrderStatus: (id, status) =>
+    request(`/orders/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
 };

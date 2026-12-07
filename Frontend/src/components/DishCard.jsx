@@ -1,8 +1,16 @@
 import React, { useState } from "react";
-import { Pencil, Star, Trash2, UtensilsCrossed } from "lucide-react";
+import { Minus, Pencil, Plus, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import { resolveImageUrl } from "../api/menuApi";
 
-export default function DishCard({ item, onEdit, onDelete, onToggleAvailability }) {
+export default function DishCard({
+  item,
+  mode = "customer",
+  cartQty = 0,
+  onUpdateCartQty,
+  onEdit,
+  onDelete,
+  onToggleAvailability,
+}) {
   const [imgError, setImgError] = useState(false);
   const [toggling, setToggling] = useState(false);
 
@@ -58,28 +66,67 @@ export default function DishCard({ item, onEdit, onDelete, onToggleAvailability 
           <span className="dish-price">₹{Number(item.price).toFixed(2)}</span>
         </div>
 
-        <div className={`dish-stock-row ${item.available ? "available" : "soldout"}`}>
-          <span>{item.available ? "In Stock • Ordering Active" : "Paused • Out of Stock"}</span>
+        {mode === "admin" ? (
+          <>
+            <div className={`dish-stock-row ${item.available ? "available" : "soldout"}`}>
+              <span>{item.available ? "In Stock • Ordering Active" : "Paused • Out of Stock"}</span>
+              <button
+                type="button"
+                className={`toggle-switch ${item.available ? "on" : "off"}`}
+                onClick={handleToggle}
+                disabled={toggling}
+                title="Toggle availability"
+                aria-label={`Toggle availability for ${item.name}`}
+              >
+                <span className="toggle-knob" />
+              </button>
+            </div>
+
+            <div className="dish-actions">
+              <button type="button" className="btn-card" onClick={() => onEdit(item)}>
+                <Pencil size={14} /> Edit
+              </button>
+              <button type="button" className="btn-card danger" onClick={() => onDelete(item)}>
+                <Trash2 size={14} /> Delete
+              </button>
+            </div>
+          </>
+        ) : cartQty > 0 ? (
+          <div className="qty-stepper">
+            <button
+              type="button"
+              className="qty-btn"
+              onClick={() => onUpdateCartQty(item, cartQty - 1)}
+              aria-label={`Remove one ${item.name}`}
+            >
+              <Minus size={16} />
+            </button>
+            <span className="qty-value">{cartQty}</span>
+            <button
+              type="button"
+              className="qty-btn"
+              onClick={() => onUpdateCartQty(item, cartQty + 1)}
+              aria-label={`Add one more ${item.name}`}
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            className={`toggle-switch ${item.available ? "on" : "off"}`}
-            onClick={handleToggle}
-            disabled={toggling}
-            title="Toggle availability"
-            aria-label={`Toggle availability for ${item.name}`}
+            className="btn-add-cart"
+            disabled={!item.available}
+            onClick={() => onUpdateCartQty(item, 1)}
           >
-            <span className="toggle-knob" />
+            {item.available ? (
+              <>
+                <Plus size={16} strokeWidth={2.8} /> ADD TO CART
+              </>
+            ) : (
+              "Currently Sold Out"
+            )}
           </button>
-        </div>
-
-        <div className="dish-actions">
-          <button type="button" className="btn-card" onClick={() => onEdit(item)}>
-            <Pencil size={14} /> Edit
-          </button>
-          <button type="button" className="btn-card danger" onClick={() => onDelete(item)}>
-            <Trash2 size={14} /> Delete
-          </button>
-        </div>
+        )}
       </div>
     </article>
   );

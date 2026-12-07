@@ -7,10 +7,26 @@ from fastapi.staticfiles import StaticFiles
 
 try:
     from Backend.menu_manager import MenuManager
-    from Backend.models import MenuItem, MenuItemCreate, MenuStats
+    from Backend.models import (
+        MenuItem,
+        MenuItemCreate,
+        MenuStats,
+        Order,
+        OrderCreate,
+        OrderStatusUpdate,
+    )
+    from Backend.order_manager import OrderManager
 except ImportError:
     from menu_manager import MenuManager
-    from models import MenuItem, MenuItemCreate, MenuStats
+    from models import (
+        MenuItem,
+        MenuItemCreate,
+        MenuStats,
+        Order,
+        OrderCreate,
+        OrderStatusUpdate,
+    )
+    from order_manager import OrderManager
 
 app = FastAPI(
     title="Restaurant Menu API",
@@ -42,6 +58,7 @@ os.makedirs(MENU_IMAGES_DIR, exist_ok=True)
 app.mount("/images", StaticFiles(directory=MENU_IMAGES_DIR), name="images")
 
 manager = MenuManager()
+order_manager = OrderManager(menu_manager=manager)
 
 
 @app.get("/", tags=["General"])
@@ -133,3 +150,58 @@ def delete_item(item_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Menu item with ID {item_id} not found.")
     return {"message": f"Menu item with ID {item_id} deleted successfully."}
+
+
+# ==================== ORDER ENDPOINTS (Customer + Admin) ====================
+
+
+@app.post("/orders", response_model=Order, status_code=201, tags=["Orders"])
+def create_order(payload: OrderCreate):
+    """Place a new customer food order (prices & availability verified server-side)."""
+    try:
+        items_data = [item.model_dump() for item in payload.items]
+        return order_manager.create_order(
+            customer_name=payload.customer_name,
+            customer_contact=payload.customer_contact,
+            items=items_data,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except PermissionError:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save orders.csv. Please close it if open in Excel and try again.",
+        )
+
+
+@app.get("/orders", response_model=list[Order], tags=["Orders"])
+def read_orders(status: Optional[str] = None):
+    """List all customer orders newest-first (Admin dashboard)."""
+    return order_manager.get_all_orders(status=status)
+
+
+@app.get("/orders/{order_id}", response_model=Order, tags=["Orders"])
+def read_order(order_id: int):
+    """Track a single order by ID (Customer live tracker)."""
+    order = order_manager.get_order_by_id(order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order #{order_id} not found.")
+    return order
+
+
+@app.patch("/orders/{order_id}/status", response_model=Order, tags=["Orders"])
+def update_order_status(order_id: int, payload: OrderStatusUpdate):
+    """Upgrade an order's state or cancel it (Admin action)."""
+    try:
+        updated = order_manager.update_status(order_id=order_id, new_status=payload.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except PermissionError:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save orders.csv. Please close it if open in Excel and try again.",
+        )
+
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Order #{order_id} not found.")
+    return updated

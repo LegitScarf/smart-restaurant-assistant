@@ -1,18 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, ClipboardList, Plus, RefreshCw, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { API_BASE_URL, IS_LOCAL_API, menuApi } from "./api/menuApi";
+import AdminOrders from "./components/AdminOrders";
+import AdminPinModal from "./components/AdminPinModal";
+import CartDrawer from "./components/CartDrawer";
 import DeleteModal from "./components/DeleteModal";
 import DishCard from "./components/DishCard";
 import DishModal from "./components/DishModal";
 import FilterBar from "./components/FilterBar";
 import Footer from "./components/Footer";
 import HeroSection from "./components/HeroSection";
+import OrderTrackerModal from "./components/OrderTrackerModal";
 import Toast from "./components/Toast";
 import { THEMES } from "./themes";
 
 const DEFAULT_CATEGORIES = ["Starter", "Main Course", "Dessert", "Beverage"];
 
 export default function App() {
+  const [role, setRole] = useState("customer"); // "customer" | "admin"
+  const [adminUnlocked, setAdminUnlocked] = useState(
+    () => sessionStorage.getItem("cravebite_admin_unlocked") === "1"
+  );
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [adminTab, setAdminTab] = useState("orders"); // "orders" | "menu"
+
   const [apiOnline, setApiOnline] = useState(true);
   const [loading, setLoading] = useState(true);
   const [slowWake, setSlowWake] = useState(false);
@@ -30,6 +41,20 @@ export default function App() {
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [sortBy, setSortBy] = useState("default");
 
+  // Customer Cart & Order Tracking
+  const [cart, setCart] = useState({}); // { [itemId]: { item, quantity } }
+  const [showCartDrawer, setShowCartDrawer] = useState(false);
+  const [trackedOrderIds, setTrackedOrderIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("cravebite_orders") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [activeOrderId, setActiveOrderId] = useState(null);
+  const [showOrderTracker, setShowOrderTracker] = useState(false);
+
+  // Admin Menu CRUD modals
   const [modalMode, setModalMode] = useState(null); // "add" | "edit" | null
   const [editingItem, setEditingItem] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
@@ -54,28 +79,31 @@ export default function App() {
     }, 3200);
   }, []);
 
-  const refreshData = useCallback(async (categoryToLoad = selectedCategory) => {
-    setLoading(true);
-    setSlowWake(false);
-    const wakeTimer = setTimeout(() => setSlowWake(true), 3000);
-    try {
-      const [fullList, filteredList, statsData] = await Promise.all([
-        menuApi.getMenu("All"),
-        menuApi.getMenu(categoryToLoad),
-        menuApi.getStats(),
-      ]);
-      setApiOnline(true);
-      setAllItems(fullList);
-      setMenuItems(filteredList);
-      setStats(statsData);
-    } catch {
-      setApiOnline(false);
-    } finally {
-      clearTimeout(wakeTimer);
+  const refreshData = useCallback(
+    async (categoryToLoad = selectedCategory) => {
+      setLoading(true);
       setSlowWake(false);
-      setLoading(false);
-    }
-  }, [selectedCategory]);
+      const wakeTimer = setTimeout(() => setSlowWake(true), 3000);
+      try {
+        const [fullList, filteredList, statsData] = await Promise.all([
+          menuApi.getMenu("All"),
+          menuApi.getMenu(categoryToLoad),
+          menuApi.getStats(),
+        ]);
+        setApiOnline(true);
+        setAllItems(fullList);
+        setMenuItems(filteredList);
+        setStats(statsData);
+      } catch {
+        setApiOnline(false);
+      } finally {
+        clearTimeout(wakeTimer);
+        setSlowWake(false);
+        setLoading(false);
+      }
+    },
+    [selectedCategory]
+  );
 
   useEffect(() => {
     refreshData("All");
@@ -133,6 +161,41 @@ export default function App() {
     return list;
   }, [menuItems, searchQuery, availabilityFilter, sortBy]);
 
+  // Cart helpers
+  const cartEntries = useMemo(() => Object.values(cart), [cart]);
+  const cartCount = useMemo(
+    () => cartEntries.reduce((sum, entry) => sum + entry.quantity, 0),
+    [cartEntries]
+  );
+  const cartTotal = useMemo(
+    () => cartEntries.reduce((sum, entry) => sum + Number(entry.item.price) * entry.quantity, 0),
+    [cartEntries]
+  );
+
+  const handleUpdateCartQty = (item, newQty) => {
+    setCart((prev) => {
+      const next = { ...prev };
+      if (newQty <= 0) {
+        delete next[item.id];
+      } else {
+        next[item.id] = { item, quantity: Math.min(newQty, 20) };
+      }
+      return next;
+    });
+  };
+
+  const handlePlaceOrder = async (payload) => {
+    const created = await menuApi.placeOrder(payload);
+    setCart({});
+    const updatedIds = [created.id, ...trackedOrderIds.filter((id) => id !== created.id)].slice(0, 10);
+    setTrackedOrderIds(updatedIds);
+    localStorage.setItem("cravebite_orders", JSON.stringify(updatedIds));
+    setActiveOrderId(created.id);
+    setShowOrderTracker(true);
+    showToast(`Order #${created.id} placed! Total ₹${Number(created.total_amount).toFixed(2)}`);
+  };
+
+  // Admin Menu CRUD handlers
   const handleAddSubmit = async (payload) => {
     const created = await menuApi.createItem(payload);
     await refreshData(selectedCategory);
@@ -169,10 +232,105 @@ export default function App() {
     }
   };
 
+  const handleSwitchToAdmin = () => {
+    if (adminUnlocked) {
+      setRole("admin");
+    } else {
+      setShowPinModal(true);
+    }
+  };
+
   const activeHeading =
     selectedCategory === "All"
       ? "Order our best menu options"
       : `${selectedCategory} Specials`;
+
+  const renderMenuCatalog = (cardMode) => (
+    <>
+      <FilterBar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        availabilityFilter={availabilityFilter}
+        onAvailabilityChange={setAvailabilityFilter}
+        sortBy={sortBy}
+        onSortChange={setSortBy}
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={handleCategorySelect}
+        showAddButton={cardMode === "admin"}
+        onOpenAdd={() => {
+          setEditingItem(null);
+          setModalMode("add");
+        }}
+      />
+
+      <div className="section-header">
+        <h2 className="section-title">{activeHeading}</h2>
+        <span className="section-count">
+          Showing {displayedItems.length} of {stats.total_items} dishes
+        </span>
+      </div>
+
+      {loading ? (
+        <>
+          {slowWake && !IS_LOCAL_API && (
+            <p
+              style={{
+                textAlign: "center",
+                color: "#686b78",
+                fontSize: "0.9rem",
+                fontWeight: 600,
+                marginBottom: "1rem",
+              }}
+            >
+              Waking up cloud backend on Render (first load can take 30–45 seconds)...
+            </p>
+          )}
+          <div className="dish-grid">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="skeleton-card" />
+            ))}
+          </div>
+        </>
+      ) : displayedItems.length === 0 ? (
+        <div className="state-card">
+          <h3 style={{ fontSize: "1.2rem", fontWeight: 800 }}>No dishes match your filter</h3>
+          <p style={{ color: "#686b78", margin: "0.4rem 0 1.2rem" }}>
+            Try clearing your search or selecting another category.
+          </p>
+          {cardMode === "admin" && (
+            <button
+              className="btn-primary"
+              onClick={() => {
+                setEditingItem(null);
+                setModalMode("add");
+              }}
+            >
+              <Plus size={16} /> Add a Dish Now
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="dish-grid">
+          {displayedItems.map((item) => (
+            <DishCard
+              key={item.id}
+              item={item}
+              mode={cardMode}
+              cartQty={cart[item.id]?.quantity || 0}
+              onUpdateCartQty={handleUpdateCartQty}
+              onEdit={(dish) => {
+                setEditingItem(dish);
+                setModalMode("edit");
+              }}
+              onDelete={(dish) => setDeletingItem(dish)}
+              onToggleAvailability={handleToggleAvailability}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -182,6 +340,19 @@ export default function App() {
         apiOnline={apiOnline}
         stats={stats}
         availableCount={availableCount}
+        role={role}
+        cartCount={cartCount}
+        trackedOrderCount={trackedOrderIds.length}
+        onOpenCart={() => setShowCartDrawer(true)}
+        onOpenTracker={() => {
+          setActiveOrderId(trackedOrderIds[0] || null);
+          setShowOrderTracker(true);
+        }}
+        onSwitchToAdmin={handleSwitchToAdmin}
+        onSwitchToCustomer={() => {
+          setRole("customer");
+          refreshData(selectedCategory);
+        }}
         themeKey={themeKey}
         onChangeTheme={(key) => {
           setThemeKey(key);
@@ -218,89 +389,91 @@ export default function App() {
               </button>
             </div>
           </div>
-        ) : (
+        ) : role === "admin" ? (
           <>
-            <FilterBar
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              availabilityFilter={availabilityFilter}
-              onAvailabilityChange={setAvailabilityFilter}
-              sortBy={sortBy}
-              onSortChange={setSortBy}
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onSelectCategory={handleCategorySelect}
-              onOpenAdd={() => {
-                setEditingItem(null);
-                setModalMode("add");
-              }}
-            />
-
-            <div className="section-header">
-              <h2 className="section-title">{activeHeading}</h2>
-              <span className="section-count">
-                Showing {displayedItems.length} of {stats.total_items} dishes
-              </span>
-            </div>
-
-            {loading ? (
-              <>
-                {slowWake && !IS_LOCAL_API && (
-                  <p
-                    style={{
-                      textAlign: "center",
-                      color: "#686b78",
-                      fontSize: "0.9rem",
-                      fontWeight: 600,
-                      marginBottom: "1rem",
-                    }}
-                  >
-                    Waking up cloud backend on Render (first load can take 30–45 seconds)...
-                  </p>
-                )}
-                <div className="dish-grid">
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <div key={n} className="skeleton-card" />
-                  ))}
-                </div>
-              </>
-            ) : displayedItems.length === 0 ? (
-              <div className="state-card">
-                <h3 style={{ fontSize: "1.2rem", fontWeight: 800 }}>No dishes match your filter</h3>
-                <p style={{ color: "#686b78", margin: "0.4rem 0 1.2rem" }}>
-                  Try clearing your search or add a fresh dish to this category.
-                </p>
+            <div className="admin-tabs">
+              <div className="admin-tab-group">
                 <button
-                  className="btn-primary"
-                  onClick={() => {
-                    setEditingItem(null);
-                    setModalMode("add");
-                  }}
+                  type="button"
+                  className={`admin-tab-btn ${adminTab === "orders" ? "active" : ""}`}
+                  onClick={() => setAdminTab("orders")}
                 >
-                  <Plus size={16} /> Add a Dish Now
+                  <ClipboardList size={17} /> Live Orders
+                </button>
+                <button
+                  type="button"
+                  className={`admin-tab-btn ${adminTab === "menu" ? "active" : ""}`}
+                  onClick={() => setAdminTab("menu")}
+                >
+                  <UtensilsCrossed size={17} /> Menu Studio
                 </button>
               </div>
+              {adminTab === "orders" && (
+                <span className="live-sync-pill">Auto-syncing orders every 5s</span>
+              )}
+            </div>
+
+            {adminTab === "orders" ? (
+              <AdminOrders showToast={showToast} />
             ) : (
-              <div className="dish-grid">
-                {displayedItems.map((item) => (
-                  <DishCard
-                    key={item.id}
-                    item={item}
-                    onEdit={(dish) => {
-                      setEditingItem(dish);
-                      setModalMode("edit");
-                    }}
-                    onDelete={(dish) => setDeletingItem(dish)}
-                    onToggleAvailability={handleToggleAvailability}
-                  />
-                ))}
-              </div>
+              renderMenuCatalog("admin")
             )}
           </>
+        ) : (
+          renderMenuCatalog("customer")
         )}
       </main>
 
+      {/* Customer Floating Bottom Cart Bar */}
+      {role === "customer" && cartCount > 0 && !showCartDrawer && (
+        <button
+          type="button"
+          className="floating-cart-bar"
+          onClick={() => setShowCartDrawer(true)}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem", fontWeight: 700 }}>
+            <ShoppingBag size={18} />
+            {cartCount} {cartCount === 1 ? "item" : "items"} • ₹{cartTotal.toFixed(2)}
+          </span>
+          <span className="floating-cart-cta">
+            View Cart <ArrowRight size={15} />
+          </span>
+        </button>
+      )}
+
       <Footer />
+
+      {showPinModal && (
+        <AdminPinModal
+          onClose={() => setShowPinModal(false)}
+          onSuccess={() => {
+            setAdminUnlocked(true);
+            sessionStorage.setItem("cravebite_admin_unlocked", "1");
+            setRole("admin");
+            setAdminTab("orders");
+            showToast("Unlocked Restaurant Admin Portal.");
+          }}
+        />
+      )}
+
+      {showCartDrawer && (
+        <CartDrawer
+          cartItems={cartEntries}
+          onUpdateQty={handleUpdateCartQty}
+          onClearCart={() => setCart({})}
+          onPlaceOrder={handlePlaceOrder}
+          onClose={() => setShowCartDrawer(false)}
+        />
+      )}
+
+      {showOrderTracker && (
+        <OrderTrackerModal
+          orderIds={trackedOrderIds}
+          activeOrderId={activeOrderId}
+          onSelectOrderId={setActiveOrderId}
+          onClose={() => setShowOrderTracker(false)}
+        />
+      )}
 
       {modalMode && (
         <DishModal
