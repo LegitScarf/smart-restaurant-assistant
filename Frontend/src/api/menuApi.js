@@ -98,4 +98,10 @@ export const menuApi = {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
+  // RAG Menu Assistant endpoint
+  askMenuAssistant: (message, history = []) =>
+    request("/chat", {
+      method: "POST",
+      body: JSON.stringify({ message, history }),
+    }),
 };

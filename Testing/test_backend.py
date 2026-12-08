@@ -19,6 +19,7 @@ if BACKEND_DIR not in sys.path:
 import main
 from menu_manager import MenuManager
 from order_manager import OrderManager
+from rag_chatbot import build_dish_document
 
 
 def _http_request(url: str, method: str = "GET", payload: dict | None = None):
@@ -306,6 +307,20 @@ class TestFastAPIEndpoints(unittest.TestCase):
             },
         )
         self.assertEqual(status, 400)
+
+    def test_08_dish_document_builder_and_enriched_metadata(self):
+        status, item = _http_request(f"{self.base_url}/menu/5")
+        self.assertEqual(status, 200)
+        self.assertEqual(item["name"], "Paneer Tikka")
+        self.assertEqual(item["spice_level"], "Spicy")
+        self.assertIn("tandoor", item["description"].lower())
+
+        doc = build_dish_document(item)
+        self.assertIn("Paneer Tikka", doc.page_content)
+        self.assertIn("Spicy", doc.page_content)
+        self.assertEqual(doc.metadata["item_id"], 5)
+        self.assertEqual(doc.metadata["spice_level"], "Spicy")
+        self.assertTrue(doc.metadata["available"])
 
 
 if __name__ == "__main__":

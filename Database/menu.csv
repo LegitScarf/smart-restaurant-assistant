@@ -1,21 +1,21 @@
-id,name,category,price,available,image
-1,Tomato Soup,Starter,120.0,True,/images/tomato_soup.jpg
-2,Margherita Pizza,Main Course,299.0,True,/images/margherita_pizza.jpg
-3,Gulab Jamun,Dessert,90.0,True,/images/gulab_jamun.jpg
-4,Cold Coffee,Beverage,110.0,True,/images/cold_coffee.jpg
-5,Paneer Tikka,Starter,249.0,True,/images/paneer_tikka.jpg
-6,Crispy Veg Spring Rolls,Starter,180.0,True,/images/spring_rolls.jpg
-7,Garlic Bread Supreme,Starter,149.0,True,/images/garlic_bread.jpg
-8,Hara Bhara Kabab,Starter,210.0,True,/images/hara_bhara_kabab.jpg
-9,Hyderabadi Veg Biryani,Main Course,279.0,True,/images/veg_biryani.jpg
-10,Paneer Butter Masala,Main Course,310.0,True,/images/paneer_butter_masala.jpg
-11,Hakka Veg Noodles,Main Course,220.0,True,/images/hakka_noodles.jpg
-12,Masala Dosa,Main Course,160.0,True,/images/masala_dosa.jpg
-13,Classic Veg Burger,Main Course,199.0,True,/images/veg_burger.jpg
-14,Creamy Alfredo Pasta,Main Course,289.0,True,/images/alfredo_pasta.jpg
-15,Chocolate Lava Cake,Dessert,145.0,True,/images/chocolate_lava_cake.jpg
-16,Rasmalai,Dessert,130.0,True,/images/rasmalai.jpg
-17,Classic Tiramisu,Dessert,210.0,True,/images/tiramisu.jpg
-18,Belgian Waffle,Dessert,175.0,True,/images/belgian_waffle.jpg
-19,Mango Lassi,Beverage,125.0,True,/images/mango_lassi.jpg
-20,Fresh Lime Soda,Beverage,85.0,True,/images/fresh_lime_soda.jpg
+id,name,category,price,available,image,description,spice_level,flavor_tags,ingredients
+1,Tomato Soup,Starter,120.0,True,/images/tomato_soup.jpg,"Warm, velvety roasted tomato soup finished with fresh basil, black pepper, and crispy croutons.",Mild,"warm, tangy, comforting, light, creamy, vegetarian","ripe tomatoes, basil, garlic, butter, cream, croutons, black pepper"
+2,Margherita Pizza,Main Course,299.0,True,/images/margherita_pizza.jpg,"Classic hand-tossed thin crust pizza topped with tangy San Marzano tomato sauce, melted mozzarella, and fresh basil.",Mild,"cheesy, savory, crispy, classic, Italian, vegetarian","pizza dough, tomato sauce, mozzarella cheese, fresh basil, olive oil"
+3,Gulab Jamun,Dessert,90.0,True,/images/gulab_jamun.jpg,Soft golden-brown milk-solid dumplings soaked in warm rose and cardamom sugar syrup.,None,"sweet, rich, warm, traditional, Indian dessert, syrupy","khoya, milk powder, sugar syrup, cardamom, rose water, ghee"
+4,Cold Coffee,Beverage,110.0,True,/images/cold_coffee.jpg,"Chilled frothy iced coffee blended with rich espresso, creamy milk, and a light chocolate drizzle.",None,"cold, creamy, refreshing, caffeinated, lightly sweet","espresso coffee, chilled milk, sugar, ice cubes, cocoa powder"
+5,Paneer Tikka,Starter,249.0,True,/images/paneer_tikka.jpg,"Smoky char-grilled cottage cheese cubes marinated in spicy hung yogurt, Kashmiri chili, and aromatic tandoori spices.",Spicy,"spicy, smoky, tangy, grilled, high-protein, North Indian, vegetarian","paneer, hung yogurt, Kashmiri red chili, bell pepper, onion, tandoori masala, lemon"
+6,Crispy Veg Spring Rolls,Starter,180.0,True,/images/spring_rolls.jpg,"Golden fried crunchy pastry rolls stuffed with stir-fried cabbage, carrots, glass noodles, and peppery Indo-Chinese seasoning.",Medium,"crispy, crunchy, savory, Indo-Chinese, snack, vegetarian","spring roll wrapper, cabbage, carrot, capsicum, soy sauce, chili sauce, garlic"
+7,Garlic Bread Supreme,Starter,149.0,True,/images/garlic_bread.jpg,Oven-toasted artisan baguette slices generously brushed with roasted garlic herb butter and melted mozzarella.,Mild,"garlicky, cheesy, crispy, buttery, savory, vegetarian","baguette bread, roasted garlic, butter, mozzarella cheese, oregano, chili flakes"
+8,Hara Bhara Kabab,Starter,210.0,True,/images/hara_bhara_kabab.jpg,"Pan-seared spiced green patties made from spinach, green peas, and potatoes, served with zesty mint chutney.",Medium,"herby, mildly spicy, crispy outside, healthy, North Indian, vegetarian","spinach, green peas, potato, green chili, ginger, chaat masala, cashew"
+9,Hyderabadi Veg Biryani,Main Course,279.0,True,/images/veg_biryani.jpg,"Fragrant long-grain basmati rice slow-cooked dum style with spicy marinated vegetables, saffron, caramelized onions, and whole spices.",Spicy,"spicy, aromatic, bold, fiery, fragrant, Hyderabadi, filling, vegetarian","basmati rice, mixed vegetables, green chili, saffron, mint, fried onions, garam masala, yogurt"
+10,Paneer Butter Masala,Main Course,310.0,True,/images/paneer_butter_masala.jpg,"Soft cottage cheese cubes simmered in a rich, creamy spiced tomato-cashew gravy finished with butter and kasuri methi.",Medium,"creamy, rich, buttery, mildly spicy, North Indian curry, comforting, vegetarian","paneer, tomato puree, cashew paste, butter, fresh cream, Kashmiri chili, kasuri methi"
+11,Hakka Veg Noodles,Main Course,220.0,True,/images/hakka_noodles.jpg,"Wok-tossed noodles with crunchy julienned vegetables, fiery green chilies, garlic, and smoky soy-vinegar sauce.",Spicy,"spicy, wok-tossed, smoky, Indo-Chinese, savory, street-style, vegetarian","noodles, cabbage, carrot, bell pepper, spring onion, garlic, green chili, soy sauce"
+12,Masala Dosa,Main Course,160.0,True,/images/masala_dosa.jpg,"Crisp golden fermented rice-lentil crepe stuffed with spiced potato masala, served with tangy sambar and coconut chutney.",Medium,"crispy, savory, South Indian, tangy, light, gluten-free, vegetarian","rice lentil batter, spiced potato, mustard seeds, curry leaves, turmeric, coconut chutney, sambar"
+13,Classic Veg Burger,Main Course,199.0,True,/images/veg_burger.jpg,"Crispy herb-spiced vegetable patty layered with cheddar cheese, fresh lettuce, tomato, and smoky chipotle mayo in a toasted brioche bun.",Medium,"crispy, juicy, cheesy, smoky, fast food, filling, vegetarian","brioche bun, crispy veg patty, cheddar cheese, lettuce, tomato, chipotle mayo"
+14,Creamy Alfredo Pasta,Main Course,289.0,True,/images/alfredo_pasta.jpg,"Al dente fettuccine tossed in a silky parmesan garlic cream sauce with sautéed mushrooms, olives, and Italian herbs.",Mild,"creamy, cheesy, rich, garlicky, comforting, Italian, non-spicy, vegetarian","fettuccine pasta, heavy cream, parmesan cheese, garlic, butter, mushrooms, herbs"
+15,Chocolate Lava Cake,Dessert,145.0,True,/images/chocolate_lava_cake.jpg,Warm decadent dark chocolate sponge cake with a gooey molten chocolate center.,None,"sweet, chocolaty, warm, gooey, rich, indulgent","dark chocolate, butter, cocoa powder, sugar, flour, vanilla"
+16,Rasmalai,Dessert,130.0,True,/images/rasmalai.jpg,Delicate spongy cottage cheese discs chilled in saffron-infused sweetened milk garnished with pistachios.,None,"sweet, chilled, creamy, royal, saffron, Indian dessert, light","chhena paneer, saffron milk, cardamom, sugar, pistachios, almonds"
+17,Classic Tiramisu,Dessert,210.0,True,/images/tiramisu.jpg,Chilled Italian dessert layering espresso-soaked ladyfingers with whipped mascarpone cream and dark cocoa dust.,None,"sweet, coffee-flavored, creamy, chilled, Italian dessert, rich","mascarpone cheese, espresso, ladyfinger biscuits, cocoa powder, cream, sugar"
+18,Belgian Waffle,Dessert,175.0,True,/images/belgian_waffle.jpg,"Crisp outside, fluffy inside golden waffle topped with melted Belgian chocolate, maple drizzle, and whipped cream.",None,"sweet, crispy, warm, chocolaty, indulgent","waffle batter, Belgian chocolate, maple syrup, whipped cream, butter"
+19,Mango Lassi,Beverage,125.0,True,/images/mango_lassi.jpg,"Thick, chilled Alphonso mango yogurt smoothie lightly scented with green cardamom.",None,"sweet, fruity, chilled, creamy, refreshing, tropical, Indian drink","Alphonso mango pulp, fresh yogurt, milk, sugar, cardamom"
+20,Fresh Lime Soda,Beverage,85.0,True,/images/fresh_lime_soda.jpg,"Sparkling chilled fresh lime juice with mint leaves, rock salt, and sparkling soda — super refreshing and light.",None,"tangy, citrusy, fizzy, refreshing, cooling, low-calorie, light","fresh lime juice, sparkling soda, mint leaves, black salt, sugar, ice"

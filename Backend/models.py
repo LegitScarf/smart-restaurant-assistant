@@ -13,6 +13,10 @@ class MenuItemCreate(BaseModel):
     price: float = Field(..., gt=0, examples=[250.0])
     available: bool = True
     image: Optional[str] = ""
+    description: Optional[str] = ""
+    spice_level: Optional[str] = ""
+    flavor_tags: Optional[str] = ""
+    ingredients: Optional[str] = ""
 
 
 class MenuItem(MenuItemCreate):
@@ -73,3 +77,37 @@ class OrderStatusUpdate(BaseModel):
     """Payload used by the restaurant admin to advance or cancel an order."""
 
     status: Literal["Preparing", "Out for Delivery", "Delivered", "Cancelled"]
+
+
+class ChatMessage(BaseModel):
+    """Single conversation turn for history-aware RAG query reframing."""
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    """Request payload for the Menu RAG Chatbot."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    message: str = Field(..., min_length=1, examples=["I want something spicy. What dishes do you have?"])
+    history: list[ChatMessage] = []
+
+
+class MatchedDish(BaseModel):
+    """Compact dish card metadata returned alongside a chatbot answer."""
+
+    id: int
+    name: str
+    category: str
+    price: float
+    spice_level: str = ""
+    available: bool = True
+
+
+class ChatResponse(BaseModel):
+    """Grounded chatbot response with recommended dishes."""
+
+    answer: str
+    matched_dishes: list[MatchedDish] = []

@@ -4,6 +4,7 @@ import { API_BASE_URL, IS_LOCAL_API, menuApi } from "./api/menuApi";
 import AdminOrders from "./components/AdminOrders";
 import AdminPinModal from "./components/AdminPinModal";
 import CartDrawer from "./components/CartDrawer";
+import ChatWidget from "./components/ChatWidget";
 import DeleteModal from "./components/DeleteModal";
 import DishCard from "./components/DishCard";
 import DishModal from "./components/DishModal";
@@ -439,6 +440,18 @@ export default function App() {
             View Cart <ArrowRight size={15} />
           </span>
         </button>
+      )}
+
+      {/* Customer Floating RAG Menu Assistant */}
+      {role === "customer" && apiOnline && (
+        <ChatWidget
+          allItems={allItems}
+          hasFloatingCart={cartCount > 0 && !showCartDrawer}
+          onQuickAddToCart={(item) => {
+            handleUpdateCartQty(item, (cart[item.id]?.quantity || 0) + 1);
+            showToast(`Added "${item.name}" to your cart!`);
+          }}
+        />
       )}
 
       <Footer />
