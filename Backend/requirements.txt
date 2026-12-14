@@ -2,3 +2,10 @@ fastapi
 uvicorn
 pandas
 numpy
+requests
+python-dotenv
+chromadb
+langchain-core
+langchain-chroma
+langchain-openai
+langgraph

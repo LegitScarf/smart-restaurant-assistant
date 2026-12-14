@@ -16,10 +16,14 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Bac
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+from unittest.mock import MagicMock, patch
+
 import main
+from agent_graph import CraveBiteAgent
+from embedding_connection import CGGenerativeEngineEmbeddings
 from menu_manager import MenuManager
 from order_manager import OrderManager
-from rag_chatbot import build_dish_document
+from rag_chatbot import MenuRAGChatbot, build_dish_document
 
 
 def _http_request(url: str, method: str = "GET", payload: dict | None = None):
@@ -321,6 +325,149 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(doc.metadata["item_id"], 5)
         self.assertEqual(doc.metadata["spice_level"], "Spicy")
         self.assertTrue(doc.metadata["available"])
+
+
+class TestCapgeminiEmbeddingsAndRAG(unittest.TestCase):
+    """Tests for Capgemini CGGenerativeEngineEmbeddings and smart ChromaDB menu syncing."""
+
+    @patch("embedding_connection.requests.post")
+    def test_cg_embeddings_payload_and_sync_delta(self, mock_post):
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.return_value = None
+        mock_resp.json.return_value = {"data": [{"embedding": [0.25, 0.5, 0.75, 1.0]}]}
+        mock_post.return_value = mock_resp
+
+        emb = CGGenerativeEngineEmbeddings(
+            api_key="dummy-key",
+            model="amazon.titan-embed-text-v2:0",
+            base_url="https://example.capgemini.internal/v1/",
+        )
+        self.assertEqual(emb.embeddings_url, "https://example.capgemini.internal/v1/embeddings")
+        vec = emb.embed_query("something spicy")
+        self.assertEqual(vec, [0.25, 0.5, 0.75, 1.0])
+        self.assertEqual(mock_post.call_count, 1)
+
+        mock_post.reset_mock()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            mgr = MenuManager(csv_path=os.path.join(tmp, "menu.csv"))
+            chroma_dir = os.path.join(tmp, "chroma_db")
+            with patch.dict(
+                os.environ,
+                {
+                    "GENAI_API_KEY": "dummy-key",
+                    "GENAI_BASE_URL": "https://example.capgemini.internal/v1",
+                    "GENAI_MODEL": "dummy-llm",
+                    "MY_EMBED_MODEL": "amazon.titan-embed-text-v2:0",
+                },
+            ):
+                bot = MenuRAGChatbot(menu_manager=mgr, persist_directory=chroma_dir)
+                self.assertTrue(bot.is_ready)
+                # First sync embeds all 20 seeded dishes
+                self.assertEqual(mock_post.call_count, 20)
+
+                # Re-sync with zero changes -> 0 HTTP calls
+                mock_post.reset_mock()
+                bot.sync_menu()
+                self.assertEqual(mock_post.call_count, 0)
+
+                # Update 1 dish availability -> only 1 HTTP call
+                mgr.update_item(5, "Paneer Tikka", "Starter", 249.0, False, "/images/paneer_tikka.jpg")
+                bot.sync_menu()
+                self.assertEqual(mock_post.call_count, 1)
+
+
+class TestLangGraphAgentCapabilities(unittest.TestCase):
+    """Unit tests for CraveBiteAgent StateGraph routing, budget loop, cart actions, order tracking, and 2-step checkout."""
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.menu_mgr = MenuManager(csv_path=os.path.join(self.tmp_dir.name, "menu.csv"))
+        self.order_mgr = OrderManager(
+            menu_manager=self.menu_mgr,
+            csv_path=os.path.join(self.tmp_dir.name, "orders.csv"),
+        )
+        self.mock_rag = MagicMock()
+        self.mock_rag.is_ready = True
+        self.mock_rag.init_error = None
+        self.mock_llm = MagicMock()
+        self.mock_rag.llm = self.mock_llm
+        self.agent = CraveBiteAgent(
+            menu_manager=self.menu_mgr,
+            order_manager=self.order_mgr,
+            rag_bot=self.mock_rag,
+        )
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    @staticmethod
+    def _llm_msg(text: str):
+        resp = MagicMock()
+        resp.content = text
+        return resp
+
+    def test_01_budget_combo_retry_loop(self):
+        # Router -> combo_planner (max_budget=400). Attempt 1 picks IDs 5 (249) + 10 (310) = 559 (>400 -> retry!)
+        # Attempt 2 picks IDs 1 (120) + 12 (160) + 20 (85) = 365 (<=400 -> valid!)
+        self.mock_llm.invoke.side_effect = [
+            self._llm_msg('{"intent": "combo_planner", "max_budget": 400}'),
+            self._llm_msg('{"dish_ids": [5, 10], "note": "Expensive first try"}'),
+            self._llm_msg('{"dish_ids": [1, 12, 20], "note": "Balanced 3-course meal!"}'),
+        ]
+        res = self.agent.invoke("Build me a 3-course meal under ₹400")
+        self.assertEqual(self.mock_llm.invoke.call_count, 3)
+        self.assertIn("₹365", res["answer"])
+        self.assertEqual([d["id"] for d in res["matched_dishes"]], [1, 12, 20])
+
+    def test_02_cart_actions_and_sold_out_filter(self):
+        # Mark Cold Coffee (#4) sold out; try adding Paneer Tikka (#5 x 2) and Cold Coffee (#4 x 1)
+        self.menu_mgr.update_item(4, "Cold Coffee", "Beverage", 110.0, False, "/images/cold_coffee.jpg")
+        self.mock_llm.invoke.side_effect = [
+            self._llm_msg('{"intent": "cart_action", "max_budget": null}'),
+            self._llm_msg(
+                '{"actions": [{"action": "add", "item_id": 5, "quantity": 2}, {"action": "add", "item_id": 4, "quantity": 1}], "reply": "Added Paneer Tikka to your cart!"}'
+            ),
+        ]
+        res = self.agent.invoke("Add 2 Paneer Tikkas and 1 Cold Coffee to my cart")
+        self.assertEqual(res["cart_actions"], [{"action": "add", "item_id": 5, "quantity": 2}])
+        self.assertIn("Cold Coffee", res["answer"])
+        self.assertIn("Sold Out", res["answer"])
+
+    def test_03_two_step_checkout_and_live_order_tracking_and_no_cancel(self):
+        # Step 1: Stage checkout from current cart
+        self.mock_llm.invoke.side_effect = [
+            self._llm_msg('{"intent": "checkout", "max_budget": null}'),
+            self._llm_msg('{"customer_name": "Arpan", "customer_contact": "Table 4", "items": []}'),
+        ]
+        stage = self.agent.invoke(
+            "Place my order for Arpan, Table 4",
+            cart=[{"item_id": 12, "quantity": 2}],
+            session_id="tab-1",
+        )
+        self.assertIsNone(stage["created_order"])
+        self.assertIn("Reply **Yes** to place your order", stage["answer"])
+        self.assertIn("₹320", stage["answer"])
+
+        # Step 2: Confirm with "Yes" -> 0 extra LLM calls!
+        self.mock_llm.invoke.reset_mock()
+        confirmed = self.agent.invoke("Yes", cart=[{"item_id": 12, "quantity": 2}], session_id="tab-1")
+        self.assertEqual(self.mock_llm.invoke.call_count, 0)
+        self.assertIsNotNone(confirmed["created_order"])
+        self.assertEqual(confirmed["created_order"]["id"], 101)
+        self.assertEqual(confirmed["created_order"]["total_amount"], 320.0)
+        self.assertEqual(confirmed["cart_actions"][0]["action"], "clear")
+
+        # Step 3: Track Order #101 -> 0 LLM calls!
+        tracked = self.agent.invoke("Where is my order #101?")
+        self.assertEqual(self.mock_llm.invoke.call_count, 0)
+        self.assertIn("Order #101", tracked["answer"])
+        self.assertIn("Placed", tracked["answer"])
+
+        # Step 4: Order cancellation guardrail -> 0 LLM calls, order stays Placed!
+        refused = self.agent.invoke("Cancel order #101")
+        self.assertEqual(self.mock_llm.invoke.call_count, 0)
+        self.assertIn("cannot be cancelled", refused["answer"].lower())
+        self.assertEqual(self.order_mgr.get_order_by_id(101)["status"], "Placed")
 
 
 if __name__ == "__main__":

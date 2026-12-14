@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 try:
+    from Backend.agent_graph import CraveBiteAgent
     from Backend.menu_manager import MenuManager
     from Backend.models import (
         ChatRequest,
@@ -18,8 +19,8 @@ try:
         OrderStatusUpdate,
     )
     from Backend.order_manager import OrderManager
-    from Backend.rag_chatbot import MenuRAGChatbot
 except ImportError:
+    from agent_graph import CraveBiteAgent
     from menu_manager import MenuManager
     from models import (
         ChatRequest,
@@ -32,7 +33,6 @@ except ImportError:
         OrderStatusUpdate,
     )
     from order_manager import OrderManager
-    from rag_chatbot import MenuRAGChatbot
 
 app = FastAPI(
     title="Restaurant Menu API",
@@ -65,20 +65,20 @@ app.mount("/images", StaticFiles(directory=MENU_IMAGES_DIR), name="images")
 
 manager = MenuManager()
 order_manager = OrderManager(menu_manager=manager)
-_rag_bot: Optional[MenuRAGChatbot] = None
+_agent: Optional[CraveBiteAgent] = None
 
 
-def get_rag_bot() -> MenuRAGChatbot:
-    """Lazy-initialize the RAG chatbot on first /chat request so startup stays fast."""
-    global _rag_bot
-    if _rag_bot is None:
-        _rag_bot = MenuRAGChatbot(menu_manager=manager)
-    return _rag_bot
+def get_agent() -> CraveBiteAgent:
+    """Lazy-initialize the LangGraph + RAG agent on first /chat request (and retry if prior init failed)."""
+    global _agent
+    if _agent is None or not _agent.is_ready:
+        _agent = CraveBiteAgent(menu_manager=manager, order_manager=order_manager)
+    return _agent
 
 
 def _sync_rag_if_loaded() -> None:
-    if _rag_bot is not None and _rag_bot.is_ready:
-        _rag_bot.sync_menu()
+    if _agent is not None and _agent.is_ready:
+        _agent.sync_menu()
 
 
 @app.get("/", tags=["General"])
@@ -239,21 +239,27 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate):
     return updated
 
 
-# ==================== RAG CHATBOT ENDPOINT ====================
+# ==================== LANGGRAPH + RAG ASSISTANT ENDPOINT ====================
 
 
-@app.post("/chat", response_model=ChatResponse, tags=["Menu Assistant (RAG)"])
+@app.post("/chat", response_model=ChatResponse, tags=["Menu Assistant (LangGraph + RAG)"])
 def chat_with_menu(payload: ChatRequest):
-    """Ask the LangChain + ChromaDB Menu Assistant about dishes, spice levels, or prices."""
-    bot = get_rag_bot()
-    if not bot.is_ready:
+    """Ask the LangGraph + ChromaDB Menu Assistant to discover dishes, plan combos, manage cart, checkout, or track orders."""
+    agent = get_agent()
+    if not agent.is_ready:
         raise HTTPException(
             status_code=503,
-            detail=bot.init_error or "Menu Assistant is currently unavailable.",
+            detail=agent.init_error or "Menu Assistant is currently unavailable.",
         )
 
     try:
         history = [msg.model_dump() for msg in payload.history]
-        return bot.ask(message=payload.message, history=history)
+        cart = [item.model_dump() for item in payload.cart]
+        return agent.invoke(
+            message=payload.message,
+            history=history,
+            cart=cart,
+            session_id=payload.session_id,
+        )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Menu Assistant error: {exc}")

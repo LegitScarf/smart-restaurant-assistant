@@ -87,12 +87,14 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """Request payload for the Menu RAG Chatbot."""
+    """Request payload for the Menu RAG & LangGraph Agentic Assistant."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     message: str = Field(..., min_length=1, examples=["I want something spicy. What dishes do you have?"])
     history: list[ChatMessage] = []
+    cart: list[OrderItemRequest] = []
+    session_id: str = "default"
 
 
 class MatchedDish(BaseModel):
@@ -106,8 +108,18 @@ class MatchedDish(BaseModel):
     available: bool = True
 
 
+class CartAction(BaseModel):
+    """Declarative cart update instruction returned by the LangGraph agent to the React UI."""
+
+    action: Literal["add", "set", "remove", "clear"]
+    item_id: Optional[int] = None
+    quantity: int = 1
+
+
 class ChatResponse(BaseModel):
-    """Grounded chatbot response with recommended dishes."""
+    """Grounded chatbot response with recommended dishes, cart actions, or placed order."""
 
     answer: str
     matched_dishes: list[MatchedDish] = []
+    cart_actions: list[CartAction] = []
+    created_order: Optional[Order] = None

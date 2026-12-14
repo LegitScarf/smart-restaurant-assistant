@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
+import { Check, Clock, MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
 import { menuApi } from "../api/menuApi";
 
 const STARTER_PROMPTS = [
   "I want something spicy. What dishes do you have?",
+  "Build a starter + main + drink combo under ₹500",
+  "Add 2 Paneer Tikkas and 1 Mango Lassi to my cart",
   "Show me delicious options under ₹150",
-  "What sweet desserts do you recommend?",
-  "Something creamy and non-spicy?",
 ];
 
 function renderFormattedText(text) {
@@ -21,15 +21,28 @@ function renderFormattedText(text) {
     );
 }
 
-export default function ChatWidget({ allItems, hasFloatingCart, onQuickAddToCart }) {
+export default function ChatWidget({
+  allItems,
+  cartEntries = [],
+  hasFloatingCart,
+  onQuickAddToCart,
+  onApplyCartActions,
+  onOrderCreatedFromChat,
+  onOpenOrderTracker,
+}) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [sessionId] = useState(() =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `sess-${Math.random().toString(36).slice(2, 10)}`
+  );
   const [messages, setMessages] = useState([
     {
       role: "assistant",
       content:
-        "Hi! I'm CraveBite's Menu Assistant. Ask me about spicy dishes, desserts, ingredients, or budget picks!",
+        "Hi! I'm CraveBite's AI Assistant. Ask me for spicy dishes, budget meal combos, adding items to your cart, checking out, or tracking an order!",
       matched_dishes: [],
     },
   ]);
@@ -51,18 +64,41 @@ export default function ChatWidget({ allItems, hasFloatingCart, onQuickAddToCart
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
 
+    const cartPayload = cartEntries.map((entry) => ({
+      item_id: entry.item.id,
+      quantity: entry.quantity,
+    }));
+
     setMessages((prev) => [...prev, { role: "user", content: trimmed }]);
     setInput("");
     setSending(true);
 
     try {
-      const data = await menuApi.askMenuAssistant(trimmed, historyForApi);
+      const data = await menuApi.askMenuAssistant(
+        trimmed,
+        historyForApi,
+        cartPayload,
+        sessionId
+      );
+
+      if (data.created_order && onOrderCreatedFromChat) {
+        onOrderCreatedFromChat(data.created_order);
+      } else if (data.cart_actions && data.cart_actions.length > 0 && onApplyCartActions) {
+        onApplyCartActions(data.cart_actions);
+      }
+
+      const asksConfirm =
+        typeof data.answer === "string" &&
+        data.answer.toLowerCase().includes("reply **yes** to place your order");
+
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           content: data.answer,
           matched_dishes: data.matched_dishes || [],
+          created_order: data.created_order || null,
+          awaitingConfirm: asksConfirm,
         },
       ]);
     } catch (err) {
@@ -116,7 +152,7 @@ export default function ChatWidget({ allItems, hasFloatingCart, onQuickAddToCart
               <div>
                 <div style={{ fontWeight: 800, fontSize: "0.95rem" }}>CraveBite Menu Assistant</div>
                 <div style={{ fontSize: "0.72rem", opacity: 0.9 }}>
-                  Powered by LangChain + ChromaDB RAG
+                  Powered by LangGraph + ChromaDB RAG
                 </div>
               </div>
             </div>
@@ -131,38 +167,79 @@ export default function ChatWidget({ allItems, hasFloatingCart, onQuickAddToCart
           </div>
 
           <div className="chat-messages">
-            {messages.map((msg, idx) => (
-              <div key={idx} className={`chat-bubble-wrap ${msg.role}`}>
-                <div className={`chat-bubble ${msg.role} ${msg.isError ? "error" : ""}`}>
-                  {renderFormattedText(msg.content)}
-                </div>
+            {messages.map((msg, idx) => {
+              const isLatest = idx === messages.length - 1;
+              return (
+                <div key={idx} className={`chat-bubble-wrap ${msg.role}`}>
+                  <div
+                    className={`chat-bubble ${msg.role} ${msg.isError ? "error" : ""}`}
+                    style={{ whiteSpace: "pre-line" }}
+                  >
+                    {renderFormattedText(msg.content)}
+                  </div>
 
-                {msg.role === "assistant" && msg.matched_dishes && msg.matched_dishes.length > 0 && (
-                  <div className="chat-dish-chips">
-                    {msg.matched_dishes.map((dish) => (
+                  {msg.role === "assistant" && msg.matched_dishes && msg.matched_dishes.length > 0 && (
+                    <div className="chat-dish-chips">
+                      {msg.matched_dishes.map((dish) => (
+                        <button
+                          key={dish.id}
+                          type="button"
+                          className="chat-dish-chip"
+                          onClick={() => handleAddRecommended(dish)}
+                          title={`Add ${dish.name} to cart`}
+                        >
+                          <span>
+                            {dish.name} • ₹{Math.round(dish.price)}
+                          </span>
+                          <span className="chat-dish-add">
+                            <Plus size={12} strokeWidth={3} /> Add
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {msg.role === "assistant" && msg.awaitingConfirm && isLatest && !sending && (
+                    <div className="chat-dish-chips">
                       <button
-                        key={dish.id}
                         type="button"
                         className="chat-dish-chip"
-                        onClick={() => handleAddRecommended(dish)}
-                        title={`Add ${dish.name} to cart`}
+                        onClick={() => sendMessage("Yes")}
                       >
-                        <span>
-                          {dish.name} • ₹{Math.round(dish.price)}
-                        </span>
                         <span className="chat-dish-add">
-                          <Plus size={12} strokeWidth={3} /> Add
+                          <Check size={12} strokeWidth={3} /> Yes, Place Order
                         </span>
                       </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+                      <button
+                        type="button"
+                        className="chat-dish-chip"
+                        onClick={() => sendMessage("No")}
+                      >
+                        <span>No, Keep Editing</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {msg.role === "assistant" && msg.created_order && onOpenOrderTracker && (
+                    <div className="chat-dish-chips">
+                      <button
+                        type="button"
+                        className="chat-dish-chip"
+                        onClick={() => onOpenOrderTracker(msg.created_order.id)}
+                      >
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                          <Clock size={12} /> Track Order #{msg.created_order.id}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {sending && (
               <div className="chat-bubble-wrap assistant">
-                <div className="chat-bubble assistant">Searching menu &amp; thinking...</div>
+                <div className="chat-bubble assistant">Thinking &amp; running agent...</div>
               </div>
             )}
             <div ref={listEndRef} />
@@ -194,7 +271,7 @@ export default function ChatWidget({ allItems, hasFloatingCart, onQuickAddToCart
             <input
               type="text"
               className="chat-input"
-              placeholder="Ask about spicy dishes, prices, desserts..."
+              placeholder="Ask for dishes, combos, cart updates, or order status..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={sending}

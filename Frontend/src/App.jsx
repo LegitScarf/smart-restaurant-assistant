@@ -196,6 +196,48 @@ export default function App() {
     showToast(`Order #${created.id} placed! Total ₹${Number(created.total_amount).toFixed(2)}`);
   };
 
+  const handleApplyCartActions = (actions = [], suppressToast = false) => {
+    if (!actions.length) return;
+    setCart((prev) => {
+      let next = { ...prev };
+      for (const act of actions) {
+        if (act.action === "clear") {
+          next = {};
+          continue;
+        }
+        const fullItem = allItems.find((i) => i.id === act.item_id);
+        if (!fullItem) continue;
+        if (act.action === "remove") {
+          delete next[fullItem.id];
+        } else if (act.action === "set") {
+          if (act.quantity <= 0) delete next[fullItem.id];
+          else if (fullItem.available) {
+            next[fullItem.id] = { item: fullItem, quantity: Math.min(act.quantity, 20) };
+          }
+        } else if (act.action === "add" && fullItem.available) {
+          const cur = next[fullItem.id]?.quantity || 0;
+          next[fullItem.id] = { item: fullItem, quantity: Math.min(cur + act.quantity, 20) };
+        }
+      }
+      return next;
+    });
+    if (!suppressToast) {
+      showToast("Cart updated by Menu Assistant!");
+    }
+  };
+
+  const handleOrderCreatedFromChat = (created) => {
+    if (!created) return;
+    setCart({});
+    setTrackedOrderIds((prev) => {
+      const updated = [created.id, ...prev.filter((id) => id !== created.id)].slice(0, 10);
+      localStorage.setItem("cravebite_orders", JSON.stringify(updated));
+      return updated;
+    });
+    setActiveOrderId(created.id);
+    showToast(`Order #${created.id} placed! Total ₹${Number(created.total_amount).toFixed(2)}`);
+  };
+
   // Admin Menu CRUD handlers
   const handleAddSubmit = async (payload) => {
     const created = await menuApi.createItem(payload);
@@ -442,14 +484,21 @@ export default function App() {
         </button>
       )}
 
-      {/* Customer Floating RAG Menu Assistant */}
+      {/* Customer Floating LangGraph + RAG Menu Assistant */}
       {role === "customer" && apiOnline && (
         <ChatWidget
           allItems={allItems}
+          cartEntries={cartEntries}
           hasFloatingCart={cartCount > 0 && !showCartDrawer}
           onQuickAddToCart={(item) => {
             handleUpdateCartQty(item, (cart[item.id]?.quantity || 0) + 1);
             showToast(`Added "${item.name}" to your cart!`);
+          }}
+          onApplyCartActions={handleApplyCartActions}
+          onOrderCreatedFromChat={handleOrderCreatedFromChat}
+          onOpenOrderTracker={(orderId) => {
+            if (orderId) setActiveOrderId(orderId);
+            setShowOrderTracker(true);
           }}
         />
       )}

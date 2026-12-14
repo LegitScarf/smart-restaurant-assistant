@@ -3,12 +3,12 @@ from typing import Optional
 
 from dotenv import load_dotenv
 from langchain_core.documents import Document
-from langchain_core.embeddings import Embeddings
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 try:
+    from Backend.embedding_connection import CGGenerativeEngineEmbeddings
     from Backend.menu_manager import MenuManager
 except ImportError:
+    from embedding_connection import CGGenerativeEngineEmbeddings
     from menu_manager import MenuManager
 
 load_dotenv()
@@ -16,37 +16,7 @@ load_dotenv()
 DEFAULT_CHROMA_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "Database", "chroma_db")
 )
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-
-
-class LocalTfidfEmbeddings(Embeddings):
-    """100% offline scikit-learn TF-IDF embeddings for ChromaDB (zero HuggingFace downloads)."""
-
-    def __init__(self):
-        self.vectorizer = TfidfVectorizer(
-            lowercase=True,
-            stop_words="english",
-            ngram_range=(1, 2),
-            sublinear_tf=True,
-        )
-        self._fitted = False
-
-    def fit(self, texts: list[str]) -> None:
-        if texts:
-            self.vectorizer.fit(texts)
-            self._fitted = True
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        if not self._fitted:
-            self.fit(texts)
-        matrix = self.vectorizer.transform(texts)
-        return matrix.toarray().tolist()
-
-    def embed_query(self, text: str) -> list[float]:
-        if not self._fitted:
-            return [0.0]
-        matrix = self.vectorizer.transform([text])
-        return matrix.toarray()[0].tolist()
+CHROMA_COLLECTION_NAME = "cravebite_menu_titan"
 
 
 def build_dish_document(item: dict) -> Document:
@@ -55,7 +25,7 @@ def build_dish_document(item: dict) -> Document:
         f"Dish Name: {item['name']}. "
         f"Category: {item['category']}. "
         f"Price: ₹{float(item['price']):.0f}. "
-        f"Spice Level: {item.get('spice_level') or 'Unspecified'}. "
+        f"Spice Level: {item.get('spice_level') or 'None'}. "
         f"Description: {item.get('description') or 'Freshly prepared restaurant dish.'} "
         f"Flavor Tags: {item.get('flavor_tags') or item['category']}. "
         f"Ingredients: {item.get('ingredients') or 'Chef special ingredients'}."
@@ -73,7 +43,6 @@ def build_dish_document(item: dict) -> Document:
 
 
 class MenuRAGChatbot:
-    """Simple LangChain + ChromaDB RAG chatbot for CraveBite (corporate-firewall friendly)."""
 
     def __init__(
         self,
@@ -82,59 +51,24 @@ class MenuRAGChatbot:
     ):
         self.menu_manager = menu_manager
         self.persist_directory = persist_directory
-        self.embeddings = None
+        self.embeddings: Optional[CGGenerativeEngineEmbeddings] = None
         self.embedding_backend: str = ""
         self.vectorstore = None
         self.llm = None
         self.init_error: Optional[str] = None
         self._initialize()
 
-    def _build_embeddings(self) -> Embeddings:
-        """
-        Choose the best available local/sanctioned embeddings without hanging on blocked networks:
-        1) Cached local sentence-transformers (all-MiniLM-L6-v2) if already present locally
-        2) Capgemini OpenAI-compatible embeddings if GENAI_EMBEDDING_MODEL is set in .env
-        3) 100% offline scikit-learn TF-IDF embeddings (works immediately behind any firewall)
-        """
-        # 1) Try locally cached sentence-transformers (no network call)
-        try:
-            from langchain_huggingface import HuggingFaceEmbeddings
-
-            emb = HuggingFaceEmbeddings(
-                model_name=EMBEDDING_MODEL_NAME,
-                model_kwargs={"local_files_only": True},
-            )
-            self.embedding_backend = "sentence-transformers (local cache)"
-            return emb
-        except Exception:
-            pass
-
-        # 2) Optional Capgemini OpenAI-compatible embeddings if configured
-        emb_model = os.getenv("GENAI_EMBEDDING_MODEL")
-        if emb_model:
-            from langchain_openai import OpenAIEmbeddings
-
-            self.embedding_backend = f"OpenAIEmbeddings ({emb_model})"
-            return OpenAIEmbeddings(
-                api_key=os.getenv("GENAI_API_KEY"),
-                base_url=os.getenv("GENAI_BASE_URL"),
-                model=emb_model,
-            )
-
-        # 3) Reliable 100% offline local TF-IDF embeddings for ChromaDB
-        self.embedding_backend = "LocalTfidfEmbeddings (100% offline)"
-        return LocalTfidfEmbeddings()
-
     def _initialize(self) -> None:
-        """Initialize ChromaDB vector store and Capgemini ChatOpenAI connection."""
-        api_key = os.getenv("GENAI_API_KEY")
-        base_url = os.getenv("GENAI_BASE_URL")
-        model = os.getenv("GENAI_MODEL")
+        """Initialize ChromaDB vector store with Capgemini embeddings and ChatOpenAI LLM."""
+        api_key = os.getenv("MY_API_KEY") or os.getenv("GENAI_API_KEY")
+        base_url = os.getenv("MY_BASE_URL") or os.getenv("GENAI_BASE_URL")
+        model = os.getenv("MY_MODEL") or os.getenv("GENAI_MODEL")
+        embed_model = os.getenv("MY_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
 
         if not (api_key and base_url and model):
             self.init_error = (
-                "LLM credentials missing. Please set GENAI_API_KEY, GENAI_BASE_URL, "
-                "and GENAI_MODEL in your local .env file."
+                "Credentials missing. Please set GENAI_API_KEY (or MY_API_KEY), "
+                "GENAI_BASE_URL (or MY_BASE_URL), and GENAI_MODEL in your .env file."
             )
             return
 
@@ -142,7 +76,13 @@ class MenuRAGChatbot:
             from langchain_chroma import Chroma
             from langchain_openai import ChatOpenAI
 
-            self.embeddings = self._build_embeddings()
+            self.embeddings = CGGenerativeEngineEmbeddings(
+                api_key=api_key,
+                model=embed_model,
+                base_url=base_url,
+            )
+            self.embedding_backend = f"CGGenerativeEngineEmbeddings ({self.embeddings.model})"
+
             os.makedirs(self.persist_directory, exist_ok=True)
             self.llm = ChatOpenAI(
                 api_key=api_key,
@@ -151,10 +91,8 @@ class MenuRAGChatbot:
                 temperature=0.3,
             )
 
-            # Use a collection name scoped to the active embedding backend so dimensions never clash
-            col_suffix = "tfidf" if isinstance(self.embeddings, LocalTfidfEmbeddings) else "dense"
             self.vectorstore = Chroma(
-                collection_name=f"cravebite_menu_{col_suffix}",
+                collection_name=CHROMA_COLLECTION_NAME,
                 embedding_function=self.embeddings,
                 persist_directory=self.persist_directory,
             )
@@ -164,10 +102,14 @@ class MenuRAGChatbot:
 
     @property
     def is_ready(self) -> bool:
-        return self.vectorstore is not None and self.llm is not None
+        return (
+            self.vectorstore is not None
+            and self.llm is not None
+            and self.init_error is None
+        )
 
     def sync_menu(self) -> int:
-        """Rebuild/upsert all current menu dishes into ChromaDB with deterministic IDs."""
+        """Sync menu dishes into ChromaDB, embedding only new or modified dishes."""
         if self.vectorstore is None:
             return 0
 
@@ -175,25 +117,28 @@ class MenuRAGChatbot:
         docs = [build_dish_document(item) for item in items]
         current_ids = [f"dish_{item['id']}" for item in items]
 
-        # If using TF-IDF, refit vocabulary on the current menu and refresh all vectors cleanly
-        if isinstance(self.embeddings, LocalTfidfEmbeddings):
-            self.embeddings.fit([d.page_content for d in docs])
-            existing = self.vectorstore.get()
-            old_ids = existing.get("ids", [])
-            if old_ids:
-                self.vectorstore.delete(ids=old_ids)
-            if docs:
-                self.vectorstore.add_documents(documents=docs, ids=current_ids)
-            return len(items)
+        existing = self.vectorstore.get(include=["documents", "metadatas"])
+        existing_ids = existing.get("ids", [])
+        existing_map = dict(
+            zip(
+                existing_ids,
+                zip(existing.get("documents") or [], existing.get("metadatas") or []),
+            )
+        )
 
-        existing = self.vectorstore.get()
-        existing_ids = set(existing.get("ids", []))
-        stale_ids = list(existing_ids - set(current_ids))
+        stale_ids = list(set(existing_ids) - set(current_ids))
         if stale_ids:
             self.vectorstore.delete(ids=stale_ids)
 
-        if docs:
-            self.vectorstore.add_documents(documents=docs, ids=current_ids)
+        docs_to_upsert = []
+        ids_to_upsert = []
+        for doc, doc_id in zip(docs, current_ids):
+            if existing_map.get(doc_id) != (doc.page_content, doc.metadata):
+                docs_to_upsert.append(doc)
+                ids_to_upsert.append(doc_id)
+
+        if docs_to_upsert:
+            self.vectorstore.add_documents(documents=docs_to_upsert, ids=ids_to_upsert)
 
         return len(items)
 
@@ -228,7 +173,7 @@ class MenuRAGChatbot:
         search_query = self._reframe_query(message, history or [])
         docs = self.vectorstore.similarity_search(
             query=search_query,
-            k=6,
+            k=10,
             filter={"available": True},
         )
 
