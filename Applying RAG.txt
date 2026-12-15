@@ -1,0 +1,12 @@
+This is great. Now i would like to move to the next phase of my project: A RAG chatbot which the users can talk talk to, to more about the dishes and its characteristics. The RAG Chatbot can be implemented via Langchain and ChromaDB.
+
+Your Job
+--------
+
+Suppose the user asks, "I want to have something spicy. What dishes do you have in this". I need you to analyze how ready our product is for handling these kinds of requests. I think we need to create a meta data section for each of the items on the menu. Plus, what would the most suitable querying technique which can be applied here, like multi-shot query or query reframing. What is your views on this? I need you to conduct a deep analysis regarding how this can be achieved and return me the analysis through a .md file
+
+
+Constraints
+-----------
+
+Again, i need you to think of the simplest approach which can be applied to complete the job. Do not recommend complex solutions which would make the codebase very complex. Stick to the project requirements and your role

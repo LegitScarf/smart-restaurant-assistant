@@ -1,0 +1,12 @@
+Great. The application works perfectly. Now we need to incrementally add on the features. The current version is built around the concept of restaurant menu management system. Now i would like to upgrade it into a complete online portal for CraveBite, a restaurant, where customers can visit and order their foods. So we'll have 2 users: customer and admin. Customers can order the food, it must reflect at the admin(the restaurant) side of the portal where can the admin can track the order, upgrade its state and cancel it. 
+
+Your Job
+--------
+
+Your job is to conduct a deep, comprehensive analysis on how this can be achieved by making minimal changes to our backend. Make sure our main objective is to keep the backend code simple and not complicate things by adding multiple functionalities. Make sure the analysis is inclusive of the product features we would be adding in to the customer's page, where modifications would be needed and how would the overall architecture look like.
+
+
+Constraints
+-----------
+
+Keep the backend code and logic very simple and make sure to not make it complex
