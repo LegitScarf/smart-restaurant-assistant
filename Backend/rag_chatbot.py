@@ -1,15 +1,16 @@
 import os
+import sys
 from typing import Optional
 
 from dotenv import load_dotenv
 from langchain_core.documents import Document
 
-try:
-    from Backend.embedding_connection import CGGenerativeEngineEmbeddings
-    from Backend.menu_manager import MenuManager
-except ImportError:
-    from embedding_connection import CGGenerativeEngineEmbeddings
-    from menu_manager import MenuManager
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from embedding_connection import CGGenerativeEngineEmbeddings, _clean_env
+from menu_manager import MenuManager
 
 load_dotenv()
 
@@ -60,10 +61,10 @@ class MenuRAGChatbot:
 
     def _initialize(self) -> None:
         """Initialize ChromaDB vector store with Capgemini embeddings and ChatOpenAI LLM."""
-        api_key = os.getenv("MY_API_KEY") or os.getenv("GENAI_API_KEY")
-        base_url = os.getenv("MY_BASE_URL") or os.getenv("GENAI_BASE_URL")
-        model = os.getenv("MY_MODEL") or os.getenv("GENAI_MODEL")
-        embed_model = os.getenv("MY_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
+        api_key = _clean_env(os.getenv("MY_API_KEY") or os.getenv("GENAI_API_KEY"))
+        base_url = _clean_env(os.getenv("MY_BASE_URL") or os.getenv("GENAI_BASE_URL")).rstrip("/")
+        model = _clean_env(os.getenv("MY_MODEL") or os.getenv("GENAI_MODEL"))
+        embed_model = _clean_env(os.getenv("MY_EMBED_MODEL"), "amazon.titan-embed-text-v2:0")
 
         if not (api_key and base_url and model):
             self.init_error = (
@@ -89,6 +90,8 @@ class MenuRAGChatbot:
                 base_url=base_url,
                 model=model,
                 temperature=0.3,
+                timeout=25,
+                max_retries=1,
             )
 
             self.vectorstore = Chroma(

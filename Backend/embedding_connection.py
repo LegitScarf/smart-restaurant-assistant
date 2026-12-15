@@ -12,6 +12,7 @@ LangChain only needs two methods from an embedding object:
 .env values used:  MY_API_KEY / GENAI_API_KEY, MY_BASE_URL / GENAI_BASE_URL, and MY_EMBED_MODEL
 """
 import os
+from concurrent.futures import ThreadPoolExecutor
 import requests
 from dotenv import load_dotenv
 from langchain_core.embeddings import Embeddings
@@ -19,12 +20,18 @@ from langchain_core.embeddings import Embeddings
 load_dotenv()
 
 
+def _clean_env(value: str | None, default: str = "") -> str:
+    """Strip surrounding whitespace, line breaks, and accidental quotes from .env or Render env vars."""
+    raw = value if value is not None else default
+    return raw.replace("\r", "").replace("\n", "").strip().strip('"').strip("'").strip()
+
+
 class CGGenerativeEngineEmbeddings(Embeddings):
 
-    def __init__(self, api_key=None, model=None, base_url=None, timeout=60):
-        self.api_key = api_key or os.getenv("MY_API_KEY") or os.getenv("GENAI_API_KEY")
-        self.model = model or os.getenv("MY_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
-        raw_base_url = base_url or os.getenv("MY_BASE_URL") or os.getenv("GENAI_BASE_URL", "")
+    def __init__(self, api_key=None, model=None, base_url=None, timeout=(10, 25)):
+        self.api_key = _clean_env(api_key or os.getenv("MY_API_KEY") or os.getenv("GENAI_API_KEY"))
+        self.model = _clean_env(model or os.getenv("MY_EMBED_MODEL"), "amazon.titan-embed-text-v2:0")
+        raw_base_url = _clean_env(base_url or os.getenv("MY_BASE_URL") or os.getenv("GENAI_BASE_URL"))
         self.base_url = raw_base_url.rstrip("/")
         self.timeout = timeout
 
@@ -40,11 +47,14 @@ class CGGenerativeEngineEmbeddings(Embeddings):
         }
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        """Embed many texts (one request per text - easy to follow)."""
-        vectors = []
-        for text in texts:
-            vectors.append(self._create_embedding(text))
-        return vectors
+        """Embed many texts concurrently while preserving exact dish order."""
+        if not texts:
+            return []
+        if len(texts) == 1:
+            return [self._create_embedding(texts[0])]
+        max_workers = min(5, len(texts))
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            return list(pool.map(self._create_embedding, texts))
 
     def embed_query(self, text: str) -> list[float]:
         """Embed one question typed by the user."""
@@ -61,6 +71,12 @@ class CGGenerativeEngineEmbeddings(Embeddings):
             )
             response.raise_for_status()
             return response.json()["data"][0]["embedding"]
+        except requests.exceptions.ConnectTimeout as error:
+            raise Exception(
+                f"Connection timed out reaching {self.embeddings_url}. "
+                "If deployed on Render, check whether this gateway requires corporate VPN/network access. "
+                f"Details: {error}"
+            )
         except requests.exceptions.RequestException as error:
             raise Exception("Error creating embedding: " + str(error))
 

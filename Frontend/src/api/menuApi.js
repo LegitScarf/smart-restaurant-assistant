@@ -5,7 +5,7 @@ export const API_BASE_URL = (
 export const IS_LOCAL_API =
   API_BASE_URL.includes("127.0.0.1") || API_BASE_URL.includes("localhost");
 
-const REQUEST_TIMEOUT_MS = 45000;
+const REQUEST_TIMEOUT_MS = 75000;
 
 export function resolveImageUrl(imagePath) {
   if (!imagePath) return "";
@@ -42,7 +42,11 @@ async function request(endpoint, options = {}) {
     return data;
   } catch (err) {
     if (err.name === "AbortError") {
-      throw new Error("Request timed out. Please check if FastAPI is running.");
+      throw new Error(
+        IS_LOCAL_API
+          ? "Request timed out. Please check if FastAPI is running."
+          : "Request timed out while waiting for the server/AI gateway. If Render just woke up, please try sending your message once more."
+      );
     }
     if (err instanceof TypeError) {
       throw new Error(

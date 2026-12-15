@@ -1,38 +1,34 @@
 import os
+import sys
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from menu_manager import MenuManager
+from models import (
+    ChatRequest,
+    ChatResponse,
+    MenuItem,
+    MenuItemCreate,
+    MenuStats,
+    Order,
+    OrderCreate,
+    OrderStatusUpdate,
+)
+from order_manager import OrderManager
+
+_AGENT_IMPORT_ERROR: Optional[str] = None
 try:
-    from Backend.agent_graph import CraveBiteAgent
-    from Backend.menu_manager import MenuManager
-    from Backend.models import (
-        ChatRequest,
-        ChatResponse,
-        MenuItem,
-        MenuItemCreate,
-        MenuStats,
-        Order,
-        OrderCreate,
-        OrderStatusUpdate,
-    )
-    from Backend.order_manager import OrderManager
-except ImportError:
     from agent_graph import CraveBiteAgent
-    from menu_manager import MenuManager
-    from models import (
-        ChatRequest,
-        ChatResponse,
-        MenuItem,
-        MenuItemCreate,
-        MenuStats,
-        Order,
-        OrderCreate,
-        OrderStatusUpdate,
-    )
-    from order_manager import OrderManager
+except Exception as exc:
+    CraveBiteAgent = None  # type: ignore[assignment]
+    _AGENT_IMPORT_ERROR = f"Failed to load LangGraph agent dependencies: {exc}"
 
 app = FastAPI(
     title="Restaurant Menu API",
@@ -68,9 +64,11 @@ order_manager = OrderManager(menu_manager=manager)
 _agent: Optional[CraveBiteAgent] = None
 
 
-def get_agent() -> CraveBiteAgent:
+def get_agent():
     """Lazy-initialize the LangGraph + RAG agent on first /chat request (and retry if prior init failed)."""
     global _agent
+    if CraveBiteAgent is None:
+        return None
     if _agent is None or not _agent.is_ready:
         _agent = CraveBiteAgent(menu_manager=manager, order_manager=order_manager)
     return _agent
@@ -246,6 +244,11 @@ def update_order_status(order_id: int, payload: OrderStatusUpdate):
 def chat_with_menu(payload: ChatRequest):
     """Ask the LangGraph + ChromaDB Menu Assistant to discover dishes, plan combos, manage cart, checkout, or track orders."""
     agent = get_agent()
+    if agent is None:
+        raise HTTPException(
+            status_code=503,
+            detail=_AGENT_IMPORT_ERROR or "Menu Assistant dependencies are not installed on the server.",
+        )
     if not agent.is_ready:
         raise HTTPException(
             status_code=503,

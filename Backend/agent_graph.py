@@ -1,17 +1,18 @@
 import json
+import os
 import re
+import sys
 from typing import Optional, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-try:
-    from Backend.menu_manager import MenuManager
-    from Backend.order_manager import OrderManager
-    from Backend.rag_chatbot import MenuRAGChatbot
-except ImportError:
-    from menu_manager import MenuManager
-    from order_manager import OrderManager
-    from rag_chatbot import MenuRAGChatbot
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from menu_manager import MenuManager
+from order_manager import OrderManager
+from rag_chatbot import MenuRAGChatbot
 
 AFFIRMATIVE_REPLIES = {
     "yes",
