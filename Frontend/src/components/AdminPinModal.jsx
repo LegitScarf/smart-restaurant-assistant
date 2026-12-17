@@ -13,7 +13,7 @@ export default function AdminPinModal({ onClose, onSuccess }) {
       onSuccess();
       onClose();
     } else {
-      setError("Incorrect PIN. Please enter 1234 to access the Restaurant Admin portal.");
+      setError("Incorrect PIN. Please try again.");
     }
   };
 
@@ -31,8 +31,6 @@ export default function AdminPinModal({ onClose, onSuccess }) {
 
         <p style={{ color: "#686b78", fontSize: "0.88rem", marginBottom: "1rem" }}>
           Enter the 4-digit Admin PIN to manage incoming orders and the restaurant menu.
-          <br />
-          <strong style={{ color: "#02060c" }}>Demo PIN: 1234</strong>
         </p>
 
         {error && <div className="form-error">{error}</div>}
@@ -48,7 +46,7 @@ export default function AdminPinModal({ onClose, onSuccess }) {
               inputMode="numeric"
               maxLength={8}
               className="form-input"
-              placeholder="Enter 1234"
+              placeholder="Enter Admin PIN"
               value={pin}
               onChange={(e) => {
                 setPin(e.target.value);

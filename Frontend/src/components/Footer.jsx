@@ -7,9 +7,6 @@ export default function Footer() {
       <div className="footer-inner">
         <div>
           <div className="footer-brand">CraveBite Menu Studio</div>
-          <div className="footer-meta">
-            Built with React • Vite • FastAPI • Pandas • NumPy • OOP (100% Locally Hosted)
-          </div>
         </div>
         <div className="footer-links">
           <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noreferrer">
